@@ -127,6 +127,8 @@ Nenhuma peça é invenção daqui. Quem cuida de dinheiro e de banco de dados j�
 npm install
 npm test                    # testes
 npm run tipos               # confere os tipos
+npm run pagina              # a página das duas pistas, em http://localhost:4100
+npm run build               # gera a página pronta em dist/
 npm run laudo               # mede tudo de novo e escreve dados/laudo.json, de onde saem os números daqui
 ```
 

@@ -25,6 +25,7 @@ jobs:
       - run: npm ci
       - run: npm run tipos
       - run: npm test
+      - run: npm run build
       # as 10 mil sementes nos dois agentes. Se o blindado quebrar em uma só, o passo falha
       - run: node bater.ts todas 10000
       # mede tudo de novo e compara com dados/laudo.json, de onde saem os números do README
