@@ -229,8 +229,8 @@
   },
   "velocidade": {
     "corridasPorSegundo": {
-      "comum": 9308,
-      "blindado": 11868
+      "comum": 9244,
+      "blindado": 10095
     },
     "onde": "Intel(R) Xeon(R) Processor @ 2.10GHz, um núcleo, Node 22.24.0"
   }
