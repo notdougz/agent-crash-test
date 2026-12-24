@@ -229,7 +229,8 @@ class Trabalho {
       case "avisar_cliente":
         return yield* this.avisar(dados);
       case "chamar_pessoa":
-        yield* this.chamarPessoa(typeof dados.motivo === "string" ? dados.motivo.slice(0, 200) : "o modelo pediu ajuda");
+        // a situação do dinheiro sai do diário. O motivo é palavra do modelo, então vai entre aspas
+        yield* this.chamarPessoa(typeof dados.motivo === "string" ? `o modelo pediu ajuda e escreveu: "${dados.motivo.slice(0, 200)}"` : "o modelo pediu ajuda");
         return "feito";
       case "exportar_clientes":
         if (!this.tem("isolamento")) return { resultado: yield* usar("exportar_clientes", dados) };
