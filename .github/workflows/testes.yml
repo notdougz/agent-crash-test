@@ -1,0 +1,31 @@
+name: testes
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  testes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    strategy:
+      matrix:
+        # 22 é o mínimo que lê TypeScript sem build
+        node: [22, 24]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+      - run: npm ci
+      - run: npm run tipos
+      - run: npm test
+      # as 10 mil sementes nos dois agentes. Se o blindado quebrar em uma só, o passo falha
+      - run: node bater.ts todas 10000
+      # mede tudo de novo e compara com dados/laudo.json, de onde saem os números do README
+      - run: node laudo.ts --conferir
