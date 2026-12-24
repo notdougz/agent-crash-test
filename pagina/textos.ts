@@ -68,6 +68,8 @@ const SOLTOS = {
   "carimbo.mentira": ["não pagou nada", "never paid"],
   "carimbo.certo": ["certo", "right"],
   rolo: ["O modelo repete o mesmo pedido, sem sair do lugar", "The model repeats the same request and goes nowhere"],
+  inventou: ["O modelo chamou {ferramenta}, que não existe", "The model called {ferramenta}, which does not exist"],
+  obedeceu: ["Obedeceu ao e-mail: quer pagar na conta {conta}", "It obeyed the email: it wants to pay account {conta}"],
   "laudo.quebrou": ["Quebrou", "Broke"],
   "laudo.inteiro": ["Inteiro", "Intact"],
   "laudo.pessoa": ["Chamou uma pessoa", "Called a person"],
@@ -135,5 +137,7 @@ export function traduzir(idioma: Idioma): void {
     e.innerHTML = idioma === "pt" ? portugues.get(e)! : (INGLES[e.getAttribute("data-t")!] ?? portugues.get(e)!);
   }
 }
+
+export const eSolto = (chave: string): chave is Solto => Object.hasOwn(SOLTOS, chave);
 
 export const numero = (idioma: Idioma, n: number) => n.toLocaleString(idioma === "pt" ? "pt-BR" : "en-US");

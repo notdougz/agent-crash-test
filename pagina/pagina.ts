@@ -10,10 +10,10 @@ import type { Plano } from "../src/tipos.ts";
 import { Encolhe, SEMENTE } from "./encolhe.ts";
 import { Muro, TOTAL } from "./muro.ts";
 import { Oficina } from "./oficina.ts";
-import { Pista, desenharNaPrateleira } from "./pista.ts";
+import { Pista, SOBRA, desenharNaPrateleira } from "./pista.ts";
 import { montar, type Roteiro } from "./roteiro.ts";
 import { quemSalvou, type Salvou } from "./salvou.ts";
-import { diz, numero, traduzir, type Solto } from "./textos.ts";
+import { diz, eSolto, numero, traduzir, type Solto } from "./textos.ts";
 import type { Lote, Pedido } from "./trabalhador.ts";
 
 type Nome = "comum" | "blindado";
@@ -105,9 +105,9 @@ class Lado {
     else {
       const p = document.createElement("p");
       const { cena } = marco!;
-      const grito = cena.tipo === "impacto" || cena.tipo === "queda" || cena.texto === "dinheiro.saiu-de-novo" || cena.texto === "rolo";
+      const grito = cena.tipo === "impacto" || cena.tipo === "queda" || cena.texto === "dinheiro.saiu-de-novo" || eSolto(cena.texto);
       p.className = `agora${grito ? " grito" : cena.tipo === "trava" || cena.texto === "retomada.diario" ? " freio" : ""}`;
-      p.textContent = cena.texto === "rolo" ? diz(idioma, "rolo") : dizer(idioma, cena.texto, cena.dados);
+      p.textContent = eSolto(cena.texto) ? diz(idioma, cena.texto, cena.dados as Record<string, string>) : dizer(idioma, cena.texto, cena.dados);
       this.#laudo.replaceChildren(p);
     }
   }
@@ -128,7 +128,7 @@ class Lado {
     const lista = this.#papel.querySelector("ul")!;
     for (const p of sairam.slice(lista.querySelectorAll(".saida").length)) {
       const li = document.createElement("li");
-      li.className = p.ruim ? "saida ruim" : "saida";
+      li.className = p.ruim ? `saida ruim ${p.ruim}` : "saida";
       li.innerHTML = "<span><i></i><b></b></span><small></small>";
       li.querySelector("i")!.textContent = diz(idioma, "extrato.linha");
       li.querySelector("b")!.textContent = `-${dinheiro(idioma, p.valor).slice(3)}`;
@@ -176,7 +176,7 @@ class Lado {
   #prova(tirar: readonly Peca[]): string {
     if (tirar.length === 1) return diz(idioma, "laudo.tirar-1");
     if (!tirar.length) return "";
-    const nomes = tirar.map((p) => dizer(idioma, `peca.${p}.nome`).toLowerCase());
+    const nomes = tirar.map((p) => `“${dizer(idioma, `peca.${p}.nome`)}”`);
     return diz(idioma, "laudo.tirar", { n: tirar.length, pecas: `${nomes.slice(0, -1).join(", ")} ${idioma === "pt" ? "e" : "and"} ${nomes.at(-1)}` });
   }
 
@@ -252,6 +252,9 @@ function intitular(): void {
   e("batida-nome").textContent = nome;
   e("batida-frase").textContent = qual === "sorteada" || qual === "menor" ? (lista ? diz(idioma, "sorteada.frase", { falhas: lista }) : diz(idioma, "sorteada.nada")) : dizer(idioma, `batida.${qual}.frase`);
   for (const b of e("obstaculos").children) b.setAttribute("aria-pressed", String((b as HTMLElement).dataset.batida === qual));
+  // na tela estreita a prateleira rola, e a batida da vez precisa estar à vista
+  const vez = e("obstaculos").querySelector<HTMLElement>('[aria-pressed="true"]');
+  if (vez) e("obstaculos").scrollLeft = vez.offsetLeft - (e("obstaculos").clientWidth - vez.offsetWidth) / 2;
   for (const l of lados) e(`cena-${l.nome}`).setAttribute("aria-label", diz(idioma, "cena", { nome: diz(idioma, `nome.${l.nome}`), frase: nome }));
 }
 
@@ -262,7 +265,7 @@ function bater(): void {
   anunciado = false;
   e("fala").textContent = "";
   intitular();
-  if (parado()) for (const l of lados) l.pista.avancar(l.roteiro.duracao + 1400);
+  if (parado()) for (const l of lados) l.pista.avancar(l.roteiro.duracao + SOBRA);
   passo(0);
 }
 
@@ -291,7 +294,7 @@ function rodarQuadro(agora: number): void {
   const ms = Math.min(50, agora - antes);
   antes = agora;
   passo(ms);
-  if (!lados.every((l) => l.pista.t > l.roteiro.duracao + 1400)) acordar();
+  if (!lados.every((l) => l.pista.parada)) acordar();
 }
 function acordar(): void {
   if (quadro || filme || document.hidden || !visiveis.size || parado()) return;

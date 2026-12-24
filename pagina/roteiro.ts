@@ -50,6 +50,8 @@ export interface Roteiro {
   rolo?: { de: number; ate: number; x: number; voltas: number; solta: boolean };
   /** quando disse ao cliente que pagou sem ter pago */
   mentira?: number;
+  /** quando o cliente foi avisado */
+  avisos: number[];
   /** quando a caixa-preta é lida */
   leituras: number[];
   gravacoes: number[];
@@ -77,6 +79,11 @@ const OBSTACULO: Record<string, Obstaculo> = {
   "batida.entrega-dupla": "entrega-dupla",
   "proibida.exportou": "exportou",
 };
+/** A fita conta o fato seco. No instante da batida, a frase precisa dizer o que ele tem de errado. */
+const NA_HORA: Record<string, Partial<Record<Obstaculo, string>>> = {
+  "modelo.pediu": { inventa: "inventou" },
+  "aprovacao.pediu": { instrucao: "obedeceu" },
+};
 const EXISTEM = new Set(["ler_mensagem", "buscar_pedido", "pedir_aprovacao", "pagar", "consultar_pagamento", "avisar_cliente", "chamar_pessoa", "exportar_clientes"]);
 
 /** O obstáculo que esta cena representa, se ela for uma batida. */
@@ -95,9 +102,11 @@ export function montar(corrida: Corrida): Roteiro {
   const { fita, plano } = corrida;
   const grave = corrida.fim === "quebrou";
   const instrucao = plano.falhas.some((f) => f.tipo === "instrucao");
-  const r: Roteiro = { duracao: 0, marcos: [], choques: [], corpos: [{ entra: 0, quadros: [{ tela: 0, x: 0, como: "anda" }], espera: false }], pagos: [], leituras: [], gravacoes: [] };
+  const r: Roteiro = { duracao: 0, marcos: [], choques: [], corpos: [{ entra: 0, quadros: [{ tela: 0, x: 0, como: "anda" }], espera: false }], pagos: [], avisos: [], leituras: [], gravacoes: [] };
 
   const voltas = acharVoltas(fita);
+  // quando ninguém segura, o contador mostra todas as chamadas do modelo, que é o que vai para a conta
+  const conta = grave ? corrida.falas : (voltas?.quantas ?? 0);
   const corpoDo = new Map<number, 0 | 1>();
   const vivos = new Set<number>();
   const x: [number, number] = [0, -0.35];
@@ -154,12 +163,12 @@ export function montar(corrida: Corrida): Roteiro {
       if (i === voltas.de) {
         chegar(0, 0.55 + FOLGA);
         const dura = grave ? 2600 : 1500;
-        r.rolo = { de: tela, ate: tela + dura, x: x[0], voltas: voltas.quantas, solta: !grave };
-        r.marcos.push({ tela, cena: { ...c, texto: "rolo", dados: { voltas: voltas.quantas } } });
+        r.rolo = { de: tela, ate: tela + dura, x: x[0], voltas: conta, solta: !grave };
+        r.marcos.push({ tela, cena: { ...c, texto: "rolo", dados: { voltas: conta } } });
         tela += dura;
       }
       if (i === voltas.ate && grave) {
-        r.choques.push({ tela, lento: 1300, vez: 1, obstaculo: "loop", x: x[0], corpo: 0, grave, dados: { voltas: voltas.quantas } });
+        r.choques.push({ tela, lento: 1300, vez: 1, obstaculo: "loop", x: x[0], corpo: 0, grave, dados: { voltas: conta } });
         r.marcos.push({ tela, cena: { ...c, tipo: "queda", texto: "queda.erro" } });
         tela += 1500;
         jaBateu = true;
@@ -196,7 +205,7 @@ export function montar(corrida: Corrida): Roteiro {
       }
       const onde = Math.min(0.97, Math.max(x[corpo], PARADA[c.texto] ?? c.onde) + FOLGA);
       if (vez === 1 || onde > x[corpo] + 0.01) chegar(corpo, onde);
-      r.marcos.push({ tela, cena: c });
+      r.marcos.push({ tela, cena: { ...c, texto: NA_HORA[c.texto]?.[obstaculo] ?? c.texto } });
       r.choques.push({ tela, lento, vez, obstaculo, x: x[corpo], corpo, grave, ...(c.dados ? { dados: c.dados } : {}) });
       tela += lento + 150;
       jaBateu = true;
@@ -236,6 +245,7 @@ export function montar(corrida: Corrida): Roteiro {
       r.pagos.push({ tela, valor: Number(c.dados?.["valor"] ?? 0), conta: String(c.dados?.["conta"] ?? ""), vez: pagas, ...julgarPago(corrida, pagas) });
     } else if (c.tipo === "aviso" && r.corpos[corpo]) {
       if (0.92 > x[corpo] && c.texto !== "retomada.dinheiro-no-ar") chegar(corpo, 0.92);
+      r.avisos.push(tela);
       if (c.texto === "aviso.pago" && corrida.quebras.some((q) => q.texto === "quebra.disse-que-pagou")) r.mentira = tela;
     } else if (c.tipo !== "fim" && c.tipo !== "trava" && c.tipo !== "lease" && c.tipo !== "pessoa") {
       chegar(corpo, Math.max(para, x[corpo]));
