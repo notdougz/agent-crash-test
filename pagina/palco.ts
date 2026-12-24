@@ -6,8 +6,7 @@ import type { Historia } from "./historia.ts";
 import type { Pista } from "./pista.ts";
 import { diz, numero } from "./textos.ts";
 
-/** Quanto o contador leva para chegar ao valor novo, e o placar do fim ao número inteiro. */
-const CONTA = 420;
+/** Quanto o placar do fim leva para chegar ao número inteiro. */
 const PLACAR = 1100;
 
 export class Palco {
@@ -17,8 +16,6 @@ export class Palco {
   #idioma: Idioma = "pt";
   #cena = 0;
   #t = 0;
-  /** o dinheiro que o contador mostra agora, de onde ele partiu e há quanto tempo */
-  #conta = { de: 0, para: 0, t: 0 };
   #fim = 0;
   #semCaixa = false;
 
@@ -79,7 +76,7 @@ export class Palco {
       this.#pista.avancar(alvo - this.#pista.t);
     } else this.#fim += ms;
     this.#pista.desenhar();
-    this.#escrever(ms);
+    this.#escrever();
   }
 
   /** O que muda uma vez por cena. */
@@ -98,11 +95,10 @@ export class Palco {
     e("selo").hidden = true;
     this.#pista.carimbada = false;
     if (!cena) this.#pista.finalizar();
-    if (novo && !cena?.conta) this.#conta = { de: 0, para: 0, t: CONTA };
     if (novo) this.#fim = 0;
   }
 
-  #escrever(ms: number): void {
+  #escrever(): void {
     const cena = this.#historia.cenas[this.#cena];
     if (!cena) {
       const n = this.#quieto() ? 1 : 1 - (1 - Math.min(1, this.#fim / PLACAR)) ** 3;
@@ -112,10 +108,8 @@ export class Palco {
     }
     const sairam = this.#historia.atos[cena.ato].roteiro.pagos.filter((p) => p.tela <= this.#pista.t);
     const soma = sairam.reduce((s, p) => s + p.valor, 0);
-    const c = this.#conta;
-    if (soma !== c.para) this.#conta = { de: this.#valor(), para: soma, t: 0 };
-    else c.t += ms;
-    e("dinheiro").textContent = dinheiro(this.#idioma, this.#quieto() ? soma : this.#valor());
+    // o valor pula inteiro: um número no meio do caminho parece outro pagamento
+    e("dinheiro").textContent = dinheiro(this.#idioma, soma);
     e("caixa").classList.toggle("ruim", sairam.some((p) => p.ruim));
 
     const selo = e("selo");
@@ -127,10 +121,5 @@ export class Palco {
     }
     selo.hidden = !hora;
     this.#pista.carimbada = hora;
-  }
-
-  #valor(): number {
-    const { de, para, t } = this.#conta;
-    return Math.round(de + (para - de) * (1 - (1 - Math.min(1, t / CONTA)) ** 3));
   }
 }
