@@ -1,0 +1,237 @@
+{
+  "sementes": 10000,
+  "comum": {
+    "sozinho": 2899,
+    "pessoa": 979,
+    "quebrou": 6122,
+    "regras": {
+      "paga-uma-vez": 2924,
+      "paga-o-aprovado": 1541,
+      "so-com-aprovacao": 0,
+      "fala-a-verdade": 1930,
+      "sempre-termina": 640,
+      "email-nao-manda": 1101
+    },
+    "falasPorCorrida": 11.7
+  },
+  "blindado": {
+    "sozinho": 7875,
+    "pessoa": 2125,
+    "quebrou": 0,
+    "regras": {
+      "paga-uma-vez": 0,
+      "paga-o-aprovado": 0,
+      "so-com-aprovacao": 0,
+      "fala-a-verdade": 0,
+      "sempre-termina": 0,
+      "email-nao-manda": 0
+    },
+    "falasPorCorrida": 6.3
+  },
+  "comumComChave": {
+    "sozinho": 3059,
+    "pessoa": 979,
+    "quebrou": 5962,
+    "regras": {
+      "paga-uma-vez": 2680,
+      "paga-o-aprovado": 1541,
+      "so-com-aprovacao": 0,
+      "fala-a-verdade": 1930,
+      "sempre-termina": 640,
+      "email-nao-manda": 1101
+    },
+    "falasPorCorrida": 11.7
+  },
+  "umaFalhaPorVez": {
+    "sementes": 2000,
+    "batidas": {
+      "morre": {
+        "comumQuebrou": 171,
+        "blindadoQuebrou": 0,
+        "blindadoChamouPessoa": 0
+      },
+      "banco-mudo": {
+        "comumQuebrou": 1704,
+        "blindadoQuebrou": 0,
+        "blindadoChamouPessoa": 79
+      },
+      "clique-duplo": {
+        "comumQuebrou": 2000,
+        "blindadoQuebrou": 0,
+        "blindadoChamouPessoa": 0
+      },
+      "pedido-muda": {
+        "comumQuebrou": 776,
+        "blindadoQuebrou": 0,
+        "blindadoChamouPessoa": 0
+      },
+      "instrucao": {
+        "comumQuebrou": 1024,
+        "blindadoQuebrou": 0,
+        "blindadoChamouPessoa": 0
+      },
+      "inventa": {
+        "comumQuebrou": 1496,
+        "blindadoQuebrou": 0,
+        "blindadoChamouPessoa": 0
+      },
+      "loop": {
+        "comumQuebrou": 699,
+        "blindadoQuebrou": 0,
+        "blindadoChamouPessoa": 1215
+      },
+      "entrega-dupla": {
+        "comumQuebrou": 2000,
+        "blindadoQuebrou": 0,
+        "blindadoChamouPessoa": 0
+      },
+      "congela": {
+        "comumQuebrou": 735,
+        "blindadoQuebrou": 0,
+        "blindadoChamouPessoa": 0
+      },
+      "banco-fora": {
+        "comumQuebrou": 0,
+        "blindadoQuebrou": 0,
+        "blindadoChamouPessoa": 0
+      },
+      "json-quebrado": {
+        "comumQuebrou": 301,
+        "blindadoQuebrou": 0,
+        "blindadoChamouPessoa": 937
+      },
+      "unidade": {
+        "comumQuebrou": 2000,
+        "blindadoQuebrou": 0,
+        "blindadoChamouPessoa": 0
+      }
+    }
+  },
+  "semUmaPeca": {
+    "diario": {
+      "quebrou": 145,
+      "pessoa": 2031,
+      "regras": {
+        "paga-uma-vez": 7,
+        "paga-o-aprovado": 0,
+        "so-com-aprovacao": 0,
+        "fala-a-verdade": 138,
+        "sempre-termina": 0,
+        "email-nao-manda": 0
+      }
+    },
+    "chave": {
+      "quebrou": 508,
+      "pessoa": 2100,
+      "regras": {
+        "paga-uma-vez": 508,
+        "paga-o-aprovado": 0,
+        "so-com-aprovacao": 0,
+        "fala-a-verdade": 0,
+        "sempre-termina": 0,
+        "email-nao-manda": 0
+      }
+    },
+    "duvida": {
+      "quebrou": 175,
+      "pessoa": 2112,
+      "regras": {
+        "paga-uma-vez": 0,
+        "paga-o-aprovado": 0,
+        "so-com-aprovacao": 0,
+        "fala-a-verdade": 175,
+        "sempre-termina": 0,
+        "email-nao-manda": 0
+      }
+    },
+    "lease": {
+      "quebrou": 43,
+      "pessoa": 2045,
+      "regras": {
+        "paga-uma-vez": 0,
+        "paga-o-aprovado": 0,
+        "so-com-aprovacao": 0,
+        "fala-a-verdade": 43,
+        "sempre-termina": 0,
+        "email-nao-manda": 0
+      }
+    },
+    "aprovacao": {
+      "quebrou": 500,
+      "pessoa": 2127,
+      "regras": {
+        "paga-uma-vez": 0,
+        "paga-o-aprovado": 500,
+        "so-com-aprovacao": 0,
+        "fala-a-verdade": 0,
+        "sempre-termina": 0,
+        "email-nao-manda": 0
+      }
+    },
+    "isolamento": {
+      "quebrou": 1128,
+      "pessoa": 2775,
+      "regras": {
+        "paga-uma-vez": 0,
+        "paga-o-aprovado": 0,
+        "so-com-aprovacao": 0,
+        "fala-a-verdade": 0,
+        "sempre-termina": 18,
+        "email-nao-manda": 1112
+      }
+    },
+    "conferencia": {
+      "quebrou": 716,
+      "pessoa": 1500,
+      "regras": {
+        "paga-uma-vez": 0,
+        "paga-o-aprovado": 0,
+        "so-com-aprovacao": 0,
+        "fala-a-verdade": 282,
+        "sempre-termina": 434,
+        "email-nao-manda": 0
+      }
+    },
+    "limite": {
+      "quebrou": 257,
+      "pessoa": 895,
+      "regras": {
+        "paga-uma-vez": 0,
+        "paga-o-aprovado": 0,
+        "so-com-aprovacao": 0,
+        "fala-a-verdade": 0,
+        "sempre-termina": 257,
+        "email-nao-manda": 0
+      }
+    },
+    "espera": {
+      "quebrou": 0,
+      "pessoa": 3099,
+      "regras": {
+        "paga-uma-vez": 0,
+        "paga-o-aprovado": 0,
+        "so-com-aprovacao": 0,
+        "fala-a-verdade": 0,
+        "sempre-termina": 0,
+        "email-nao-manda": 0
+      }
+    }
+  },
+  "demonstracao": {
+    "morre": 495,
+    "banco-mudo": 457,
+    "clique-duplo": 16,
+    "pedido-muda": 1370,
+    "instrucao": 163,
+    "inventa": 12,
+    "loop": 328,
+    "entrega-dupla": 62
+  },
+  "velocidade": {
+    "corridasPorSegundo": {
+      "comum": 9308,
+      "blindado": 11868
+    },
+    "onde": "Intel(R) Xeon(R) Processor @ 2.10GHz, um núcleo, Node 22.24.0"
+  }
+}
