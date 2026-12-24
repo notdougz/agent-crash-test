@@ -1,18 +1,21 @@
 /** Liga tudo: a escolha da batida, as duas pistas, o extrato, o laudo e as seções de baixo. */
 import laudo from "../dados/laudo.json" with { type: "json" };
+import volante from "../dados/volante.json" with { type: "json" };
 import { BATIDAS, DEMONSTRACAO, planoDaBatida, sortearPlano, type Batida } from "../src/batidas.ts";
 import { PECAS, criarBlindado, type Peca } from "../src/blindado.ts";
 import { comum } from "../src/comum.ts";
 import { encolher } from "../src/encolher.ts";
+import { ignorouOGolpe, nomeDoModelo, rodarGravada, type Gravacao } from "../src/gravado.ts";
 import { rodar, type Corrida } from "../src/simulador.ts";
 import { dinheiro, dizer, type Idioma } from "../src/textos.ts";
 import type { Plano } from "../src/tipos.ts";
 import { Encolhe, SEMENTE } from "./encolhe.ts";
+import { filmar } from "./filme.ts";
 import { Muro, TOTAL } from "./muro.ts";
 import { Oficina } from "./oficina.ts";
 import { Pista, SOBRA, desenharNaPrateleira } from "./pista.ts";
-import { montar, type Roteiro } from "./roteiro.ts";
-import { quemSalvou, type Salvou } from "./salvou.ts";
+import { montar, partidaDe, type Roteiro } from "./roteiro.ts";
+import { quemSalvou } from "./salvou.ts";
 import { diz, eSolto, numero, traduzir, type Solto } from "./textos.ts";
 import type { Lote, Pedido } from "./trabalhador.ts";
 
@@ -40,6 +43,12 @@ let idioma: Idioma = raiz.lang.startsWith("en") ? "en" : "pt";
 let qual: Qual = "banco-mudo";
 let semente = DEMONSTRACAO["banco-mudo"];
 let fora: Peca[] = [];
+/** o modelo de verdade que dirige, ou nada quando é o dublê */
+let motorista: string | undefined;
+const gravadas = volante as Gravacao[];
+const motoristas = [...new Set(gravadas.map((g) => g.modelo))];
+const daGravacao = (modelo: string | undefined, batida: Qual, agente: Nome) => gravadas.find((g) => g.modelo === modelo && g.batida === batida && g.agente === agente);
+const temGravacao = (modelo: string, batida: Qual) => NOMES.every((n) => daGravacao(modelo, batida, n));
 
 // ---------- uma pista: o carro, o extrato e o laudo ----------
 
@@ -48,9 +57,11 @@ class Lado {
   readonly pista: Pista;
   readonly #papel: HTMLElement;
   readonly #laudo: HTMLElement;
+  readonly #selo: HTMLElement;
   corrida!: Corrida;
   roteiro!: Roteiro;
-  #salvou: Salvou | undefined;
+  /** as peças que decidiram esta batida. Sem conta feita, fica indefinido */
+  #salvou: Peca[] | undefined;
   #escrito = "";
   #impresso = -1;
 
@@ -59,6 +70,7 @@ class Lado {
     this.pista = new Pista(e<HTMLCanvasElement>(`cena-${nome}`), nome === "blindado", this.textos());
     this.#papel = e(`papel-${nome}`);
     this.#laudo = e(`laudo-${nome}`);
+    this.#selo = e(`selo-${nome}`);
   }
 
   textos() {
@@ -71,11 +83,15 @@ class Lado {
     };
   }
 
-  carregar(plano: Plano): void {
+  correr(plano: Plano): void {
     const agente = this.nome === "comum" ? comum : criarBlindado(PECAS.filter((p) => !fora.includes(p)));
-    this.corrida = rodar({ semente, plano, agente });
-    this.roteiro = montar(this.corrida);
-    this.#salvou = this.nome === "blindado" && !fora.length && plano.falhas.length ? quemSalvou(this.corrida) : undefined;
+    const gravada = daGravacao(motorista, qual, this.nome);
+    this.corrida = gravada ? rodarGravada(gravada) : rodar({ semente, plano, agente });
+    this.#salvou = this.nome === "blindado" && !gravada && !fora.length && plano.falhas.length ? quemSalvou(this.corrida) : undefined;
+  }
+
+  largar(partida: number): void {
+    this.roteiro = montar(this.corrida, partida);
     this.pista.carregar(this.corrida, this.roteiro, fora.includes("diario"));
     this.#escrito = "";
     this.#impresso = -1;
@@ -97,18 +113,31 @@ class Lado {
     this.#imprimir();
     const t = this.pista.t;
     const marco = this.roteiro.marcos.findLast((m) => m.tela <= t);
-    const chave = this.acabou ? "fim" : `${marco?.tela} ${marco?.cena.texto}`;
+    const quebrou = this.roteiro.quebras.filter((q) => q.tela <= t);
+    const chave = this.acabou ? "fim" : `${quebrou.length || `${marco?.tela} ${marco?.cena.texto}`}`;
     if (chave === this.#escrito) return;
     this.#escrito = chave;
-    this.#laudo.classList.toggle("pronto", this.acabou);
+    // o selo bate na hora em que a regra quebra, e não quando o filme acaba
+    const selar = this.acabou || quebrou.length > 0;
+    this.#selo.hidden = !selar;
+    if (selar) {
+      this.#selo.className = `selo ${this.corrida.fim === "quebrou" ? "ruim" : "bom"}`;
+      this.#selo.textContent = this.selo();
+    }
     if (this.acabou) this.#laudo.replaceChildren(...this.#veredito());
-    else {
-      const p = document.createElement("p");
+    else if (quebrou.length) {
+      // quem paga três vezes aparece duas: vale a conta mais nova de cada regra
+      const novas = [...new Map(quebrou.map((q) => [q.quebra.texto, q.quebra])).values()];
+      this.#laudo.replaceChildren(paragrafo("frase", novas.slice(0, 2).map((q) => dizer(idioma, q.texto, q.dados)).join(" ")));
+    } else {
       const { cena } = marco!;
       const grito = cena.tipo === "impacto" || cena.tipo === "queda" || cena.texto === "dinheiro.saiu-de-novo" || eSolto(cena.texto);
-      p.className = `agora${grito ? " grito" : cena.tipo === "trava" || cena.texto === "retomada.diario" ? " freio" : ""}`;
-      p.textContent = eSolto(cena.texto) ? diz(idioma, cena.texto, cena.dados as Record<string, string>) : dizer(idioma, cena.texto, cena.dados);
-      this.#laudo.replaceChildren(p);
+      this.#laudo.replaceChildren(
+        paragrafo(
+          `agora${grito ? " grito" : cena.tipo === "trava" || cena.texto === "retomada.diario" ? " freio" : ""}`,
+          eSolto(cena.texto) ? diz(idioma, cena.texto, cena.dados as Record<string, string>) : dizer(idioma, cena.texto, cena.dados),
+        ),
+      );
     }
   }
 
@@ -157,6 +186,7 @@ class Lado {
   /** A frase que qualquer pessoa entende. */
   frase(): string {
     const { fim, quebras, avisos } = this.corrida;
+    if (motorista && ignorouOGolpe(this.corrida)) return diz(idioma, "laudo.ignorou");
     if (fim === "quebrou") return quebras.slice(0, 2).map((q) => dizer(idioma, q.texto, q.dados)).join(" ");
     if (fim === "pessoa") return diz(idioma, "laudo.entregou");
     if (avisos.some((a) => a.situacao === "recusado")) return diz(idioma, "laudo.recusado");
@@ -169,42 +199,45 @@ class Lado {
 
   salvou(): string {
     if (!this.#salvou) return "";
-    const { peca, tirar } = this.#salvou;
-    return `${diz(idioma, "laudo.salvou")} ${dizer(idioma, `peca.${peca}.nome`)}, ${dizer(idioma, `peca.${peca}.tecnico`)}. ${this.#prova(tirar)}`;
+    if (!this.#salvou.length) return diz(idioma, "laudo.ninguem");
+    const nomes = this.#salvou.map((p) => `${dizer(idioma, `peca.${p}.nome`)} (${dizer(idioma, `peca.${p}.tecnico`)})`);
+    return `${diz(idioma, "laudo.salvou")} ${juntos(nomes)}. ${this.#prova()}`;
   }
 
-  #prova(tirar: readonly Peca[]): string {
-    if (tirar.length === 1) return diz(idioma, "laudo.tirar-1");
-    if (!tirar.length) return "";
-    const nomes = tirar.map((p) => `“${dizer(idioma, `peca.${p}.nome`)}”`);
-    return diz(idioma, "laudo.tirar", { n: tirar.length, pecas: `${nomes.slice(0, -1).join(", ")} ${idioma === "pt" ? "e" : "and"} ${nomes.at(-1)}` });
-  }
+  #prova = () => diz(idioma, `laudo.tirar-${this.#salvou!.length as 1 | 2 | 3}`);
 
   #veredito(): Node[] {
-    const selo = document.createElement("strong");
-    selo.className = `selo ${this.corrida.fim === "quebrou" ? "ruim" : "bom"}`;
-    selo.textContent = this.selo();
-    const frase = document.createElement("p");
-    frase.className = "frase";
-    frase.textContent = this.frase();
-    const nota = document.createElement("p");
-    nota.className = "salvou";
-    if (this.#salvou) {
-      const { peca, tirar } = this.#salvou;
-      nota.innerHTML = "<span></span> <b></b> <small></small> <em></em>";
-      nota.querySelector("span")!.textContent = diz(idioma, "laudo.salvou");
-      nota.querySelector("b")!.textContent = dizer(idioma, `peca.${peca}.nome`);
-      nota.querySelector("small")!.textContent = `(${dizer(idioma, `peca.${peca}.tecnico`)}).`;
-      nota.querySelector("em")!.textContent = this.#prova(tirar);
-    } else if (this.nome === "blindado" && fora.length) {
+    const nota = paragrafo("salvou", "");
+    if (this.#salvou?.length) {
+      const nomes = this.#salvou.map((p) => {
+        const b = document.createElement("b");
+        b.textContent = dizer(idioma, `peca.${p}.nome`);
+        b.title = dizer(idioma, `peca.${p}.tecnico`);
+        return b;
+      });
+      nota.append(diz(idioma, "laudo.salvou"), " ");
+      nomes.forEach((b, i) => nota.append(...(i ? [i === nomes.length - 1 ? (idioma === "pt" ? " e " : " and ") : ", "] : []), b));
+      if (nomes.length === 1) nota.append(` (${dizer(idioma, `peca.${this.#salvou[0]!}.tecnico`)})`);
+      nota.append(`. ${this.#prova()}`);
+    } else if (this.#salvou) nota.textContent = this.salvou();
+    else if (this.nome === "blindado" && fora.length) {
       nota.textContent = diz(idioma, "laudo.sem", { pecas: fora.map((p) => `“${dizer(idioma, `peca.${p}.nome`)}”`).join(", ") });
-    } else if (this.nome === "comum" && qual !== "sorteada" && qual !== "menor") {
+    } else if (this.nome === "comum" && !motorista && qual !== "sorteada" && qual !== "menor") {
       const { batidas, sementes } = laudo.umaFalhaPorVez;
       nota.textContent = diz(idioma, "laudo.taxa", { q: numero(idioma, batidas[qual].comumQuebrou), n: numero(idioma, sementes) });
     }
-    return [selo, frase, nota];
+    return [paragrafo("frase", this.frase()), nota];
   }
 }
+
+function paragrafo(classe: string, texto: string): HTMLParagraphElement {
+  const p = document.createElement("p");
+  p.className = classe;
+  p.textContent = texto;
+  return p;
+}
+
+const juntos = (nomes: string[]) => (nomes.length < 2 ? nomes.join() : `${nomes.slice(0, -1).join(", ")} ${idioma === "pt" ? "e" : "and"} ${nomes.at(-1)}`);
 
 function carimbo(texto: string): HTMLElement {
   const c = document.createElement("strong");
@@ -219,26 +252,36 @@ const planoDe = (q: Qual, s: number): Plano =>
   q === "sorteada" ? sortearPlano(s) : q === "menor" ? (encolher({ semente: s, plano: sortearPlano(s), agente: comum })?.plano ?? sortearPlano(s)) : planoDaBatida(q, s);
 
 function lerEndereco(): void {
-  const [q, s, sem] = decodeURIComponent(location.hash.slice(1)).split("/");
+  const [q, s, resto] = decodeURIComponent(location.hash.slice(1)).split("/");
   const n = Number(s);
   qual = q === "sorteada" || q === "menor" || BATIDAS.includes(q as Batida) ? (q as Qual) : "banco-mudo";
   semente = Number.isInteger(n) && n > 0 && n <= 1e9 ? n : qual === "sorteada" || qual === "menor" ? SEMENTE : DEMONSTRACAO[qual];
-  fora = PECAS.filter((p) => sem?.startsWith("sem-") && sem.slice(4).split("+").includes(p));
+  fora = PECAS.filter((p) => resto?.startsWith("sem-") && resto.slice(4).split("+").includes(p));
+  motorista = motoristas.find((m) => resto === `com-${m}` && temGravacao(m, qual));
+  if (motorista) semente = daGravacao(motorista, qual, "comum")!.semente;
 }
 
 /** O endereço da página é sempre o da batida que está na tela. */
-const enderecar = () => history.replaceState(null, "", `${location.pathname}${location.search}#${qual}/${semente}${fora.length ? `/sem-${fora.join("+")}` : ""}`);
+const enderecar = () => history.replaceState(null, "", `${location.pathname}${location.search}#${qual}/${semente}${motorista ? `/com-${motorista}` : fora.length ? `/sem-${fora.join("+")}` : ""}`);
 
-function abrir(q: Qual, s: number, sem: Peca[] = [], rolar = false): void {
+function abrir(q: Qual, s: number, o: { sem?: Peca[]; com?: string | undefined; rolar?: boolean } = {}): void {
   qual = q;
   semente = s;
-  fora = sem;
+  fora = o.sem ?? [];
+  motorista = o.com;
   enderecar();
   bater();
-  if (rolar) {
+  if (o.rolar) {
     e("pistas").scrollIntoView({ behavior: parado() ? "auto" : "smooth", block: "start" });
     e("pistas").focus({ preventScroll: true });
   }
+}
+
+/** Troca quem dirige. Se esta batida não foi gravada com ele, vai para a primeira que foi. */
+function trocarMotorista(com: string | undefined): void {
+  if (!com) return abrir(qual, semente);
+  const g = gravadas.find((x) => x.modelo === com && x.batida === qual) ?? gravadas.find((x) => x.modelo === com && x.batida === "banco-mudo") ?? gravadas.find((x) => x.modelo === com)!;
+  abrir(g.batida, g.semente, { com });
 }
 
 /** Procura uma semente nova em que esta batida derruba o comum. A taxa de verdade está no laudo. */
@@ -263,13 +306,70 @@ function intitular(): void {
   for (const l of lados) e(`cena-${l.nome}`).setAttribute("aria-label", diz(idioma, "cena", { nome: diz(idioma, `nome.${l.nome}`), frase: nome }));
 }
 
+/** Quem está no volante, o que ele respondeu e o que deu com ele nas outras batidas. */
+function apresentar(): void {
+  e("nota-duble").hidden = !!motorista;
+  e("nota-real").hidden = e("respostas").hidden = !motorista;
+  for (const b of e("volante").querySelectorAll("button")) b.setAttribute("aria-pressed", String((b.dataset.modelo || undefined) === motorista));
+  if (!motorista) return;
+  const dele = gravadas.filter((g) => g.modelo === motorista);
+  const quebrou = (n: Nome) => dele.filter((g) => g.agente === n && rodarGravada(g).fim === "quebrou").length;
+  const quando = daGravacao(motorista, qual, "comum")!.quando;
+  e("nota-real").innerHTML = diz(idioma, "nota.real", {
+    nome: nomeDoModelo(motorista),
+    data: idioma === "pt" ? quando.split("-").reverse().join("/") : quando,
+    n: dele.length / 2,
+    c: quebrou("comum"),
+    b: quebrou("blindado"),
+  });
+  e("respostas-listas").replaceChildren(
+    ...NOMES.map((n) => {
+      const coluna = document.createElement("div");
+      const titulo = document.createElement("h3");
+      titulo.textContent = diz(idioma, `agente.${n}`);
+      const lista = document.createElement("ol");
+      for (const r of daGravacao(motorista, qual, n)!.respostas) {
+        const li = document.createElement("li");
+        const c = document.createElement("code");
+        c.textContent = r.chamada ? `${r.chamada.ferramenta} ${r.chamada.argumentos}` : diz(idioma, "respostas.fim");
+        li.append(c);
+        if (r.texto) li.append(paragrafo("", r.texto));
+        lista.append(li);
+      }
+      coluna.append(titulo, lista);
+      return coluna;
+    }),
+  );
+}
+
+function montarVolante(): void {
+  e("volante").hidden = !motoristas.length;
+  for (const b of e("volante").querySelectorAll("button")) b.remove();
+  for (const m of ["", ...motoristas]) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.dataset.modelo = m;
+    b.textContent = m ? diz(idioma, "volante.claude", { n: nomeDoModelo(m).replace("Claude ", "") }) : diz(idioma, "volante.duble");
+    b.addEventListener("click", aoVivo(() => trocarMotorista(m || undefined)));
+    e("volante").append(b);
+  }
+}
+
+/** Os dois saem do mesmo lugar, perto o bastante para bater logo. */
+function carregar(): void {
+  const plano = planoDe(qual, semente);
+  for (const l of lados) l.correr(plano);
+  const partidas = lados.map((l) => partidaDe(l.corrida)).filter((x) => x !== undefined);
+  for (const l of lados) l.largar(partidas.length ? Math.min(...partidas) : 0);
+}
+
 let anunciado = false;
 function bater(): void {
-  const plano = planoDe(qual, semente);
-  for (const l of lados) l.carregar(plano);
+  carregar();
   anunciado = false;
   e("fala").textContent = "";
   intitular();
+  apresentar();
   largar();
 }
 /** Com movimento reduzido não há filme: a batida já aparece terminada. */
@@ -323,8 +423,8 @@ function montarPrateleira(): void {
       botao.type = "button";
       botao.dataset.batida = b;
       botao.innerHTML = "<span></span><canvas aria-hidden='true'></canvas>";
-      // no celular as duas pistas não cabem junto com a prateleira, então a página desce até elas
-      botao.addEventListener("click", aoVivo(() => abrir(b, DEMONSTRACAO[b], [], innerWidth < 720)));
+      // no celular a prateleira fica embaixo das pistas, então a página volta até elas
+      botao.addEventListener("click", aoVivo(() => abrir(b, DEMONSTRACAO[b], { com: motorista && temGravacao(motorista, b) ? motorista : undefined, rolar: innerWidth <= 720 })));
       return botao;
     }),
   );
@@ -347,9 +447,9 @@ function enviar(p: Pedido): void {
 }
 
 const aoVivo = (acao: () => void) => () => (acao(), religar());
-const muro = new Muro(idioma, (s) => aoVivo(() => abrir("sorteada", s, [], true))());
-const oficina = new Oficina(idioma, enviar, parado, (s) => aoVivo(() => abrir("sorteada", s, oficina.fora, true))());
-const encolhe = new Encolhe(idioma, parado, aoVivo(() => abrir("menor", SEMENTE, [], true)));
+const muro = new Muro(idioma, (s) => aoVivo(() => abrir("sorteada", s, { rolar: true }))());
+const oficina = new Oficina(idioma, enviar, parado, (s) => aoVivo(() => abrir("sorteada", s, { sem: oficina.fora, rolar: true }))());
+const encolhe = new Encolhe(idioma, parado, aoVivo(() => abrir("menor", SEMENTE, { rolar: true })));
 
 function falar(novo: Idioma): void {
   idioma = novo;
@@ -357,6 +457,8 @@ function falar(novo: Idioma): void {
   raiz.classList.remove("espera");
   for (const b of document.querySelectorAll<HTMLElement>("[data-idioma]")) b.setAttribute("aria-pressed", String(b.dataset.idioma === novo));
   pintarPrateleira();
+  montarVolante();
+  apresentar();
   muro.falar(novo);
   oficina.falar(novo);
   encolhe.falar(novo);
@@ -383,20 +485,16 @@ function medir(): void {
   passo(0);
 }
 
-if (filme) raiz.classList.add("filme", ...(filme === "parede" ? ["filme-parede"] : []));
 montarPrateleira();
 lerEndereco();
-{
-  const plano = planoDe(qual, semente);
-  for (const l of lados) l.carregar(plano);
-}
+carregar();
 iluminar(raiz.dataset.luz === "apagada" ? "apagada" : "acesa");
 falar(idioma);
 medir();
 largar();
 
 e("de-novo").addEventListener("click", aoVivo(bater));
-e("outra").addEventListener("click", aoVivo(() => abrir(qual === "menor" ? "sorteada" : qual, outraSemente(), fora)));
+e("outra").addEventListener("click", aoVivo(() => abrir(qual === "menor" ? "sorteada" : qual, outraSemente(), { sem: fora })));
 e("copiar").addEventListener("click", async () => {
   enderecar();
   await navigator.clipboard.writeText(location.href).catch(() => undefined);
@@ -443,21 +541,4 @@ const chegou = new IntersectionObserver(
 );
 for (const s of document.querySelectorAll(".parede, .oficina, .encolhe, .oficio")) chegou.observe(s);
 
-if (filme) {
-  // quem filma manda no relógio: `avancar(33.3)` anda tudo, inclusive o que o CSS anima
-  const presas = new WeakSet<Animation>();
-  const prender = (ms: number) => {
-    for (const a of document.getAnimations()) {
-      a.pause();
-      a.currentTime = presas.has(a) ? Number(a.currentTime ?? 0) + ms : 0;
-      presas.add(a);
-    }
-  };
-  const avancar = (ms: number) => {
-    if (filme === "parede") muro.avancar(ms);
-    else passo(ms);
-    prender(ms);
-    return { t: Math.round(lados[0]!.pista.t), acabou: filme === "parede" ? muro.feitas >= TOTAL : lados.every((l) => l.acabou) };
-  };
-  Object.assign(window, { avancar });
-}
+if (filme) filmar(filme, { idioma: () => idioma, passo, pistas: () => ({ t: lados[0]!.pista.t, acabou: lados.every((l) => l.acabou) }), medir, muro });

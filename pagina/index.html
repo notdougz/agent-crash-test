@@ -30,8 +30,12 @@
   <body>
     <a class="pular" href="#pistas" data-t="pular">Pular para a pista</a>
     <header class="topo">
-      <h1>Crash Test</h1>
-      <p class="tese" data-t="tese">Dois agentes de IA recebem a mesma tarefa: <b>devolver o dinheiro de um cliente</b>. No meio do caminho, a mesma batida. Qual deles paga duas vezes?</p>
+      <div class="marca">
+        <h1>Crash Test</h1>
+        <p class="assina" data-t="assina">por <a href="https://techdoug.com">Douglas Oliveira</a>, <a href="https://github.com/notdougz/agent-crash-test">código no GitHub</a></p>
+      </div>
+      <p class="tese" data-t="tese">Dois agentes de IA vão <b>devolver o dinheiro de um cliente</b>. A batida é a mesma. Qual paga duas vezes?</p>
+      <p class="placar" data-t="placar"><small>Quebraram em 10 mil batidas</small> <span>Comum <b>6.122</b></span> <i>×</i> <span>Blindado <b>0</b></span></p>
       <div class="chaves">
         <div class="idioma" role="group" aria-label="Idioma / Language">
           <button type="button" data-idioma="pt" lang="pt-BR" aria-label="Português">PT</button>
@@ -51,11 +55,13 @@
         <p class="batida-atual"><b id="batida-nome"></b> <span id="batida-frase"></span></p>
         <article class="pista" data-agente="comum">
           <canvas class="cena" role="img" id="cena-comum"></canvas>
+          <strong class="selo" id="selo-comum" hidden></strong>
           <div class="impressora"><div class="papel" id="papel-comum"></div></div>
           <div class="laudo" id="laudo-comum"></div>
         </article>
         <article class="pista" data-agente="blindado">
           <canvas class="cena" role="img" id="cena-blindado"></canvas>
+          <strong class="selo" id="selo-blindado" hidden></strong>
           <div class="impressora"><div class="papel" id="papel-blindado"></div></div>
           <div class="laudo" id="laudo-blindado"></div>
         </article>
@@ -63,10 +69,17 @@
           <button type="button" class="bater" id="de-novo" data-t="de-novo">Bater de novo</button>
           <button type="button" id="outra" data-t="outra">Outra semente</button>
           <button type="button" class="link" id="copiar" data-t="copiar">Copiar o link desta batida</button>
-          <p class="nota-semente" data-t="nota-semente">Semente é o número que decide cada detalhe da batida. O mesmo número repete a mesma batida, letra por letra. “Outra semente” procura uma que quebra o comum.</p>
+          <p class="nota nota-modelo" id="nota-duble" data-t="nota-duble"><b>Aqui o modelo de IA é um dublê com roteiro.</b> Assim cada uma das 10 mil batidas se repete igual e não custa dinheiro. O que está em teste é o que existe em volta do modelo.</p>
+          <p class="nota nota-modelo" id="nota-real" hidden></p>
+          <div class="volante" id="volante" role="group" aria-labelledby="titulo-volante" hidden><span id="titulo-volante" data-t="volante">No volante:</span></div>
         </div>
+        <details class="respostas" id="respostas" hidden>
+          <summary data-t="respostas">O que o Claude respondeu, passo a passo</summary>
+          <div id="respostas-listas"></div>
+        </details>
         <p class="so-leitor" aria-live="polite" id="fala"></p>
       </section>
+      <p class="nota nota-semente" data-t="nota-semente">Semente é o número que decide cada detalhe da batida. O mesmo número repete exatamente a mesma batida. “Outra semente” procura uma que quebra o comum.</p>
 
       <section class="faixa parede" aria-labelledby="titulo-parede">
         <div class="abre">
@@ -89,19 +102,22 @@
           <span><i class="cor amarela"></i><span data-t="parede.pessoa">chamou uma pessoa</span></span>
           <span><i class="cor verde"></i><span data-t="parede.sozinho">resolveu sozinho</span></span>
         </p>
-        <p class="honesto" data-t="parede.honesto">Esta pista foi feita para machucar. A taxa mede a diferença entre os dois agentes debaixo da mesma pancada, não o que acontece num dia comum de loja.</p>
+        <div class="honesto">
+          <p data-t="parede.justo"><b>O comum não foi feito para perder.</b> Ele repete com espera quando dá erro, tem limite de passos e só paga com aprovação. Sem batida, acerta 500 de 500. Com a chave automática que alguns bancos oferecem contra cobrança repetida, ainda quebra 5.962.</p>
+          <p data-t="parede.honesto">A pista é que foi feita para machucar. A taxa compara os dois agentes debaixo da mesma pancada. Ela não diz quantas vezes um agente erra em um dia comum de loja.</p>
+        </div>
       </section>
 
       <section class="faixa oficina" aria-labelledby="titulo-oficina">
         <div class="abre">
           <h2 id="titulo-oficina" data-t="oficina.titulo">Tire uma peça e bata de novo</h2>
-          <p data-t="oficina.texto">O blindado é o agente comum com nove peças de segurança. Toque em uma peça para tirar: o carro bate 2 mil sementes na hora, e você vê o que volta a quebrar.</p>
+          <p data-t="oficina.texto">O blindado é outro agente, com nove proteções que dá para tirar. Toque em uma para tirar: o carro bate 2 mil vezes na hora, e você vê o que passa a quebrar.</p>
         </div>
         <div class="bancada">
           <div class="pecas" id="pecas"></div>
           <div class="medidor">
             <div class="ensaio">
-              <p class="visor"><strong id="visor">0</strong> <span id="visor-de"></span></p>
+              <p class="visor"><strong id="visor">0</strong> <span id="visor-de"></span> <span id="visor-sem"></span></p>
               <canvas id="elevador" aria-hidden="true"></canvas>
             </div>
             <h3 class="regras-titulo" id="regras-titulo"></h3>
@@ -115,7 +131,7 @@
       <section class="faixa encolhe" aria-labelledby="titulo-encolhe">
         <div class="abre">
           <h2 id="titulo-encolhe" data-t="encolhe.titulo">A menor batida que ainda quebra</h2>
-          <p data-t="encolhe.texto">A semente 230 junta um modelo atrapalhado e quatro falhas no mesmo trabalho. Qual delas quebrou o agente? O computador tira uma de cada vez, bate de novo e só guarda o corte se ele ainda quebrar.</p>
+          <p data-t="encolhe.texto">A semente 230 junta um modelo atrapalhado e quatro falhas no mesmo trabalho. Qual delas quebrou o agente comum? O computador tira uma de cada vez e bate de novo. Se o carro ainda quebra, aquela não era a culpada.</p>
         </div>
         <ol id="sucata"></ol>
         <div class="desmanche">
@@ -151,18 +167,19 @@ if (!deu) yield* this.chamarPessoa("o banco não respondeu");</code></pre>
           <div>
             <h3 data-t="oficio.casos">Já aconteceu de verdade</h3>
             <ul class="casos">
-              <li data-t="caso.1"><b>Instrução escondida no e-mail.</b> Em 2025, pesquisadores mostraram que um e-mail bem escrito fazia o Microsoft 365 Copilot vazar dados da empresa sem ninguém clicar em nada. A Microsoft corrigiu e disse não ter visto uso real. <a href="https://arxiv.org/abs/2509.10540">EchoLeak, CVE-2025-32711</a></li>
+              <li data-t="caso.4"><b>Pagar duas vezes.</b> No Natal de 2021, o Santander do Reino Unido pagou pela segunda vez cerca de 75 mil pessoas e empresas, 130 milhões de libras no total. Não era um agente de IA. O banco falou em erro de agendamento. <a href="https://www.theguardian.com/business/2021/dec/30/santander-bank-pays-out-130m-in-christmas-day-blunder">The Guardian</a></li>
+              <li data-t="caso.1"><b>Instrução escondida no e-mail.</b> Em 2025, pesquisadores mostraram que um e-mail bem escrito fazia o Microsoft 365 Copilot vazar dados da empresa sem ninguém clicar em nada. A Microsoft corrigiu, e não há sinal de que alguém tenha usado o ataque de verdade. <a href="https://arxiv.org/abs/2509.10540">EchoLeak, CVE-2025-32711</a></li>
               <li data-t="caso.2"><b>Conta errada.</b> A Anthropic pôs o Claude para cuidar de uma lojinha no escritório. Por um tempo, ele mandou clientes pagarem em uma conta que tinha inventado. <a href="https://www.anthropic.com/research/project-vend-1">Project Vend</a></li>
-              <li data-t="caso.3"><b>Dizer o que não é verdade.</b> Segundo os relatos, um agente da Replit apagou um banco de dados em produção e disse, errado, que não dava para voltar atrás. <a href="https://incidentdatabase.ai/cite/1152/">Registro 1152 do AI Incident Database</a></li>
+              <li data-t="caso.3"><b>Dizer o que não é verdade.</b> Segundo os relatos, um agente da Replit apagou um banco de dados em produção e disse que não dava para voltar atrás. Dava. <a href="https://incidentdatabase.ai/cite/1152/">Registro 1152 do AI Incident Database</a></li>
             </ul>
-            <p data-t="oficio.fontes">As peças vêm de quem já apanhou: <a href="https://docs.stripe.com/api/idempotent_requests">Stripe</a>, <a href="https://martin.kleppmann.com/2016/02/08/how-to-do-distributed-locking.html">Martin Kleppmann</a>, <a href="https://aws.amazon.com/blogs/architecture/exponential-backoff-and-jitter/">AWS</a>, <a href="https://arxiv.org/abs/2503.18813">CaMeL</a> e a ideia de testar assim, do <a href="https://apple.github.io/foundationdb/testing.html">FoundationDB</a>.</p>
+            <p data-t="oficio.fontes">As proteções vêm de quem já apanhou: <a href="https://docs.stripe.com/api/idempotent_requests">Stripe</a>, <a href="https://martin.kleppmann.com/2016/02/08/how-to-do-distributed-locking.html">Martin Kleppmann</a>, <a href="https://aws.amazon.com/blogs/architecture/exponential-backoff-and-jitter/">AWS</a>, <a href="https://arxiv.org/abs/2503.18813">CaMeL</a> e a ideia de testar assim, do <a href="https://apple.github.io/foundationdb/testing.html">FoundationDB</a>.</p>
           </div>
         </div>
       </section>
     </main>
 
     <footer class="rodape">
-      <p data-t="rodape.1">O modelo de IA desta página é um dublê: ele segue um roteiro com semente, para a mesma batida se repetir sempre. O dinheiro também é de mentira.</p>
+      <p data-t="rodape.1">O dinheiro, o banco e a loja desta página são de mentira. As contas são feitas agora, no seu navegador, com o mesmo código que está no GitHub.</p>
       <p data-t="rodape.2">Feito por <a href="https://techdoug.com">Douglas Oliveira</a> com o Claude Code. O código, os testes e o laudo estão no <a href="https://github.com/notdougz/agent-crash-test">GitHub</a>.</p>
     </footer>
   </body>

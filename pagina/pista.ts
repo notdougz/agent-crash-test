@@ -10,6 +10,8 @@ import type { Choque, Roteiro } from "./roteiro.ts";
 const INICIO = 172;
 const PERCURSO = 660;
 const MUNDO = 900;
+/** quanto do mundo cabe na altura: o maior obstáculo mais o chão */
+const ALTURA = 148;
 const PASSO = 8;
 const mundo = (x: number) => INICIO + x * PERCURSO;
 const suave = (n: number) => n * n * (3 - 2 * n);
@@ -364,7 +366,7 @@ export class Pista {
   }
 
   #base(): number {
-    return Math.max(this.#alto / 168, this.#largura >= 560 ? this.#largura / MUNDO : 0);
+    return Math.max(this.#alto / ALTURA, this.#largura >= 560 ? this.#largura / MUNDO : 0);
   }
 
   /** Quanto a câmera chega perto na batida, sem cortar o obstáculo em tela baixa. */
@@ -376,7 +378,7 @@ export class Pista {
     const { escuro, nome } = this.textos;
     // a parede é cara de desenhar e quase nunca muda: fica guardada
     const de = `${L} ${A} ${escuro} ${nome}`;
-    const base = Math.max(A / 168, L >= 560 ? L / MUNDO : 0);
+    const base = Math.max(A / ALTURA, L >= 560 ? L / MUNDO : 0);
     const chaoBase = A - 27 * base;
     const k = Math.min(2, devicePixelRatio || 1) * 1.15;
     if (this.#fundoDe !== de) {
@@ -466,7 +468,8 @@ export class Pista {
     c.save();
     c.translate(ox, chao);
     c.scale(escala, escala);
-    c.font = "700 12.5px 'Barlow Condensed'";
+    // em pista baixa o desenho encolhe, mas a letra não
+    c.font = `700 ${Math.max(12.5, 11 / escala)}px 'Barlow Condensed'`;
     c.textAlign = "center";
     c.textBaseline = "middle";
     estacoes.forEach((e, i) => {
@@ -523,7 +526,7 @@ export class Pista {
     const x = 13 + l + 20;
     c.fillText(`${lenta ? "4.000" : "60"} ${quadros}`, x, 22);
     const ms = lenta ? Math.round(((this.#t - lenta.tela) / lenta.lento) * 120) : Math.round(this.#t);
-    if (L >= 360) c.fillText(`${String(ms).padStart(4, "0")} ms`, x + 76, 22);
+    if (L >= 360 && !(r.rolo && L < 560)) c.fillText(`${String(ms).padStart(4, "0")} ms`, x + 76, 22);
     c.textAlign = "right";
     c.fillText(`${semente} ${this.#semente}`, L - 16, 22);
     if (lenta) {

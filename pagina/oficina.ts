@@ -97,8 +97,13 @@ export class Oficina {
     const visor = this.#e("visor");
     visor.textContent = numero(id, l?.quebrou ?? 0);
     visor.classList.toggle("ruim", !!l?.quebrou);
-    const de = this.#leva * LEVA + 1;
-    this.#e("visor-de").textContent = diz(id, "visor.de", { n: numero(id, l?.feitas ?? 0), de: numero(id, de), ate: numero(id, de + LEVA - 1) });
+    this.#e("visor-de").textContent = diz(id, "visor.de", { n: numero(id, l?.feitas ?? 0) });
+    const [tirada] = this.#fora;
+    this.#e("visor-sem").textContent = !tirada
+      ? diz(id, "oficina.inteiro")
+      : this.#fora.size > 1
+        ? diz(id, "oficina.menos", { n: this.#fora.size })
+        : diz(id, "oficina.sem", { o: `“${dizer(id, `peca.${tirada}.nome`)}”` });
     this.#e("regras-titulo").textContent = l?.quebrou ? diz(id, "oficina.regras") : "";
     const maior = Math.max(1, ...REGRAS.map((r) => l?.regras[r] ?? 0));
     this.#e("regras").replaceChildren(
