@@ -254,12 +254,22 @@ pre i { font-style: normal; color: #ffd84a; }
   #sucata li.fica::after { height: 5px; bottom: -3px; }
 }
 @media (max-width: 385px) {
-  h1 { font-size: 27px; }
+  h1 { font-size: 26px; }
   .chaves { gap: 6px; }
   .chaves button { padding: 0 8px; }
   .topo, main > section, .rodape { padding-inline: 12px; }
   .cena { margin-inline: -12px; width: calc(100% + 24px); }
   .pista { grid-template-columns: minmax(0, 1fr) 150px; }
+}
+/* notebook com a barra do navegador: os dois laudos precisam caber sem rolar */
+@media (min-width: 721px) and (max-height: 720px) {
+  html:not(.filme) .cena { height: 142px; }
+  html:not(.filme) .impressora { max-height: 206px; }
+  .obstaculos canvas { height: 56px; }
+  .obstaculos button { grid-template-rows: auto 56px; padding-top: 0; }
+  .batida-atual { margin-bottom: 4px; }
+  .pistas { padding-top: 5px; }
+  .pista { margin-bottom: 4px; }
 }
 @media (min-width: 721px) and (max-width: 1060px) { .pecas { grid-template-columns: repeat(2, 1fr); } }
 

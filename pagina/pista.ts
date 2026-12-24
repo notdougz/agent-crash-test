@@ -172,7 +172,7 @@ export class Pista {
     this.#soltas = this.#soltas.filter((s) => s.vida > 0);
 
     // a câmera chega perto na batida e volta
-    this.#zoom += ((lenta && lenta.vez < 3 && lenta.obstaculo !== "loop" ? (this.#largura < 560 ? 1.12 : 1.32) : 1) - this.#zoom) * (lenta ? 0.05 : 0.02);
+    this.#zoom += ((lenta && lenta.vez < 3 && lenta.obstaculo !== "loop" ? this.#aproxima() : 1) - this.#zoom) * (lenta ? 0.05 : 0.02);
     const alvo = lenta ? mundo(lenta.x) - 10 : mundo(this.#corpos[0]!.x) - 60;
     this.#cam += (alvo - this.#cam) * (this.#t < 60 ? 1 : 0.09);
     this.#tremor *= 0.93;
@@ -286,7 +286,7 @@ export class Pista {
     const A = this.#alto;
     if (!r || !L) return;
     const dpr = this.#tela.width / L;
-    const escala = Math.max(A / 168, L >= 560 ? L / MUNDO : 0) * this.#zoom;
+    const escala = this.#base() * this.#zoom;
     const chao = A - 27 * escala;
     const visivel = L / escala;
     const cheia = L / (escala / this.#zoom) >= MUNDO - 2;
@@ -361,6 +361,15 @@ export class Pista {
     c.restore();
 
     this.#desenharCamera(c, L, A, r);
+  }
+
+  #base(): number {
+    return Math.max(this.#alto / 168, this.#largura >= 560 ? this.#largura / MUNDO : 0);
+  }
+
+  /** Quanto a câmera chega perto na batida, sem cortar o obstáculo em tela baixa. */
+  #aproxima(): number {
+    return entre(this.#alto / (this.#base() * 124), 1, this.#largura < 560 ? 1.12 : 1.32);
   }
 
   #pintarFundo(c: CanvasRenderingContext2D, L: number, A: number, chao: number, escala: number, ox: number): void {
