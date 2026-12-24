@@ -76,7 +76,7 @@ class Lado {
     this.corrida = rodar({ semente, plano, agente });
     this.roteiro = montar(this.corrida);
     this.#salvou = this.nome === "blindado" && !fora.length && plano.falhas.length ? quemSalvou(this.corrida) : undefined;
-    this.pista.carregar(this.corrida, this.roteiro);
+    this.pista.carregar(this.corrida, this.roteiro, fora.includes("diario"));
     this.#escrito = "";
     this.#impresso = -1;
   }
@@ -314,7 +314,8 @@ function montarPrateleira(): void {
       botao.type = "button";
       botao.dataset.batida = b;
       botao.innerHTML = "<span></span><canvas aria-hidden='true'></canvas>";
-      botao.addEventListener("click", () => (abrir(b, DEMONSTRACAO[b]), religar()));
+      // no celular as duas pistas não cabem junto com a prateleira, então a página desce até elas
+      botao.addEventListener("click", aoVivo(() => abrir(b, DEMONSTRACAO[b], [], innerWidth < 720)));
       return botao;
     }),
   );
@@ -338,7 +339,7 @@ function enviar(p: Pedido): void {
 
 const aoVivo = (acao: () => void) => () => (acao(), religar());
 const muro = new Muro(idioma, (s) => aoVivo(() => abrir("sorteada", s, [], true))());
-const oficina = new Oficina(idioma, enviar, (s) => aoVivo(() => abrir("sorteada", s, oficina.fora, true))());
+const oficina = new Oficina(idioma, enviar, parado, (s) => aoVivo(() => abrir("sorteada", s, oficina.fora, true))());
 const encolhe = new Encolhe(idioma, parado, aoVivo(() => abrir("menor", SEMENTE, [], true)));
 
 function falar(novo: Idioma): void {
@@ -360,6 +361,7 @@ function iluminar(luz: "acesa" | "apagada"): void {
   e("luz").setAttribute("aria-pressed", String(luz === "acesa"));
   for (const l of lados) l.pista.textos = l.textos();
   muro.repintar();
+  oficina.iluminar(luz === "apagada");
   passo(0);
 }
 
@@ -367,6 +369,7 @@ function medir(): void {
   for (const l of lados) l.pista.medir();
   pintarPrateleira();
   encolhe.pintar();
+  oficina.elevador.desenhar();
   muro.repintar();
   passo(0);
 }

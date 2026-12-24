@@ -18,6 +18,7 @@ interface Peso {
 export class Encolhe {
   #idioma: Idioma;
   readonly #lista = document.getElementById("sucata")!;
+  readonly #marcas = document.getElementById("tentativas")!;
   readonly #conta = document.getElementById("tentativa")!;
   readonly #botao = document.getElementById("encolher") as HTMLButtonElement;
   readonly #ver = document.getElementById("ver-menor") as HTMLButtonElement;
@@ -40,7 +41,11 @@ export class Encolhe {
     this.#idioma = idioma;
     const pesos: Omit<Peso, "item">[] = this.#plano.falhas.map((f) => ({
       desenho: f.tipo,
-      nome: () => diz(this.#idioma, `falha.${f.tipo}` as Solto) + ("em" in f ? ` (${f.em === "modelo" ? diz(this.#idioma, "encolhe.no-modelo") : dizer(this.#idioma, `ferramenta.${f.em}`)})` : ""),
+      nome: () => {
+        const o = diz(this.#idioma, `falha.${f.tipo}` as Solto);
+        if (!("em" in f)) return o;
+        return diz(this.#idioma, "encolhe.ao", { o, x: f.em === "modelo" ? diz(this.#idioma, "encolhe.no-modelo") : dizer(this.#idioma, `ferramenta.${f.em}`) });
+      },
     }));
     pesos.splice(2, 0, { desenho: "modelo", nome: () => diz(this.#idioma, "falha.modelo") });
     this.#pesos = pesos.map((p) => {
@@ -98,6 +103,14 @@ export class Encolhe {
       p.item.className = p === testando ? "testando" : fora.has(p) ? "fora" : fica.has(p) ? "fica" : "";
       p.item.querySelector("small")!.textContent = p === testando ? "" : fora.has(p) ? diz(id, "encolhe.quebra") : fica.has(p) ? diz(id, "encolhe.precisa") : "";
     }
+    // uma marca por batida: cheia quando ainda quebrou, vazia quando o carro sobreviveu
+    this.#marcas.replaceChildren(
+      ...(comecou ? [true, ...this.#passos.slice(0, this.#passo).map((t) => t.quebrou)] : [true]).map((quebrou) => {
+        const m = document.createElement("i");
+        m.className = quebrou ? "bateu" : "";
+        return m;
+      }),
+    );
     const sobrou = this.#pesos.find((p) => fica.has(p));
     this.#conta.textContent = !comecou
       ? diz(id, "encolhe.antes", { n: this.#pesos.length })

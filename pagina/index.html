@@ -25,7 +25,7 @@
     <a class="pular" href="#pistas" data-t="pular">Pular para a pista</a>
     <header class="topo">
       <h1>Crash Test</h1>
-      <p class="tese" data-t="tese">Dois agentes de IA recebem a mesma tarefa: <b>devolver o dinheiro de um cliente</b>. No meio do caminho, a mesma batida.</p>
+      <p class="tese" data-t="tese">Dois agentes de IA recebem a mesma tarefa: <b>devolver o dinheiro de um cliente</b>. No meio do caminho, a mesma batida. Qual deles paga duas vezes?</p>
       <div class="chaves">
         <div class="idioma" role="group" aria-label="Idioma / Language">
           <button type="button" data-idioma="pt" lang="pt-BR" aria-label="Português">PT</button>
@@ -78,9 +78,9 @@
           </figure>
         </div>
         <p class="legenda-muro">
-          <span class="cor vermelha"></span><span data-t="parede.quebrou">quebrou uma regra (pagou errado, mentiu ou sumiu)</span>
-          <span class="cor amarela"></span><span data-t="parede.pessoa">chamou uma pessoa</span>
-          <span class="cor verde"></span><span data-t="parede.sozinho">resolveu sozinho</span>
+          <span><i class="cor vermelha"></i><span data-t="parede.quebrou">quebrou uma regra (pagou errado, mentiu ou sumiu)</span></span>
+          <span><i class="cor amarela"></i><span data-t="parede.pessoa">chamou uma pessoa</span></span>
+          <span><i class="cor verde"></i><span data-t="parede.sozinho">resolveu sozinho</span></span>
         </p>
         <p class="honesto" data-t="parede.honesto">Esta pista foi feita para machucar. A taxa mede a diferença entre os dois agentes debaixo da mesma pancada, não o que acontece num dia comum de loja.</p>
       </section>
@@ -88,14 +88,18 @@
       <section class="faixa oficina" aria-labelledby="titulo-oficina">
         <div class="abre">
           <h2 id="titulo-oficina" data-t="oficina.titulo">Tire uma peça e bata de novo</h2>
-          <p data-t="oficina.texto">O blindado é o agente comum com nove peças de segurança. Desligue as que quiser, bata 2 mil sementes e veja o que volta a quebrar.</p>
+          <p data-t="oficina.texto">O blindado é o agente comum com nove peças de segurança. Toque em uma peça para tirar: o carro bate 2 mil sementes na hora, e você vê o que volta a quebrar.</p>
         </div>
         <div class="bancada">
           <div class="pecas" id="pecas"></div>
           <div class="medidor">
-            <p class="visor"><strong id="visor">0</strong> <span id="visor-de"></span></p>
+            <div class="ensaio">
+              <p class="visor"><strong id="visor">0</strong> <span id="visor-de"></span></p>
+              <canvas id="elevador" aria-hidden="true"></canvas>
+            </div>
+            <h3 class="regras-titulo" id="regras-titulo"></h3>
             <ul id="regras"></ul>
-            <button type="button" class="bater" id="bater-oficina" data-t="oficina.bater">Bater 2 mil sementes</button>
+            <button type="button" class="bater" id="bater-oficina" data-t="oficina.bater">Bater outras 2 mil</button>
             <p id="oficina-laudo" class="oficina-laudo"></p>
           </div>
         </div>
@@ -106,10 +110,13 @@
           <h2 id="titulo-encolhe" data-t="encolhe.titulo">A menor batida que ainda quebra</h2>
           <p data-t="encolhe.texto">A semente 230 junta um modelo atrapalhado e quatro falhas no mesmo trabalho. Qual delas quebrou o agente? O computador tira uma de cada vez, bate de novo e só guarda o corte se ele ainda quebrar.</p>
         </div>
+        <ol id="sucata"></ol>
         <div class="desmanche">
-          <ol id="sucata"></ol>
+          <div class="placar-encolhe">
+            <p id="tentativa" aria-live="polite"></p>
+            <div id="tentativas" aria-hidden="true"></div>
+          </div>
           <div class="sobrou">
-            <p id="tentativa"></p>
             <button type="button" class="bater" id="encolher" data-t="encolhe.botao">Encolher a batida</button>
             <button type="button" id="ver-menor" data-t="encolhe.ver" hidden>Ver essa batida na pista</button>
           </div>
