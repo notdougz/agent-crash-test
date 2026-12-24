@@ -138,6 +138,19 @@ export function desenharCarro(ctx: CanvasRenderingContext2D, lata: Lata, boneco:
   ctx.strokeStyle = TRACO;
   ctx.stroke();
 
+  // as dobras do metal: crista clara, vale escuro. Só valem dentro da lataria
+  ctx.save();
+  ctx.clip();
+  for (const v of lata.vincos()) {
+    ctx.beginPath();
+    v.pontos.forEach(([x, y], i) => (i ? ctx.lineTo(x, -y) : ctx.moveTo(x, -y)));
+    ctx.globalAlpha = 0.25 + v.forca * 0.6;
+    ctx.lineWidth = v.crista ? 1.6 : 2.6;
+    ctx.strokeStyle = v.crista ? "#fff" : a.pintura.gaiola ? "#0a2b26" : "#77766f";
+    ctx.stroke();
+  }
+  ctx.restore();
+
   // faixa quadriculada na soleira, como todo carro de laboratório
   for (let i = 0; i < 10; i++) {
     const x = 50 + i * 5.1;

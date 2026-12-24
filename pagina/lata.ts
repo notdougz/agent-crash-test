@@ -14,6 +14,8 @@ const TOPO = 64;
 const PASSO_X = COMPRIMENTO / (COLUNAS - 1);
 const PASSO_Y = (TOPO - BASE) / (LINHAS - 1);
 const N = COLUNAS * LINHAS;
+/** o mínimo que um gomo ocupa depois de esmagado */
+const GOMO = PASSO_X * 0.33;
 
 export interface Metal {
   /** onde acaba a cabine e começa a zona de amassar, de 0 (traseira) a 1 (frente) */
@@ -101,11 +103,13 @@ export class Lata {
         x[m.b] = x[m.b]! - dx * puxa;
         y[m.b] = y[m.b]! - dy * puxa;
         const torta = (d - m.r) / m.r0;
-        if (volta === 2 && Math.abs(torta) > m.cede) m.r = Math.max(m.r0 * 0.16, m.r + (d - m.r) * 0.3);
+        if (volta === 2 && Math.abs(torta) > m.cede) m.r = Math.max(m.r0 * 0.3, m.r + (d - m.r) * 0.3);
       }
       for (let i = 0; i < N; i++) {
-        if (x[i]! > frente) {
-          x[i] = frente - this.#sorte.numero() * 0.8;
+        // chapa amassada ainda ocupa lugar: cada gomo empurra o de trás, e assim nasce a sanfona
+        const limite = frente - (COLUNAS - 1 - Math.floor(i / LINHAS)) * GOMO;
+        if (x[i]! > limite) {
+          x[i] = limite - this.#sorte.numero() * 0.8;
           // a chapa que não tem para onde ir sobe ou desce, e é isso que faz a sanfona
           y[i] = y[i]! + (this.#sorte.numero() - 0.38) * 1.5;
         }
@@ -115,6 +119,14 @@ export class Lata {
         }
         if (y[i]! < 3) y[i] = 3;
       }
+    }
+    // chapa apertada demais não encurta: dobra, uma crista para cima e um vale para baixo
+    for (let i = LINHAS; i < N; i++) {
+      const aperto = this.aperto(i);
+      if (aperto < 0.3) continue;
+      const c = Math.floor(i / LINHAS);
+      const l = i % LINHAS;
+      y[i] = y[i]! + (c % 2 ? 1.9 : -1.7) * (aperto - 0.3) * (0.2 + l / LINHAS);
     }
     for (let i = 0; i < N; i++) {
       const dx = x[i]! - this.#cx[i]!;
@@ -152,6 +164,21 @@ export class Lata {
     saida[0] = a * this.x[i]! + b * this.x[i + LINHAS]! + d * this.x[i + 1]! + e * this.x[i + LINHAS + 1]! + sobraX;
     saida[1] = a * this.y[i]! + b * this.y[i + LINHAS]! + d * this.y[i + 1]! + e * this.y[i + LINHAS + 1]! + sobraY;
     return saida;
+  }
+
+  /** Quanto este ponto está espremido contra o vizinho de trás: 0 solto, 1 esmagado. */
+  aperto(i: number): number {
+    return 1 - (this.x[i]! - this.x[i - LINHAS]!) / PASSO_X;
+  }
+
+  /** As dobras da chapa: uma linha por coluna espremida, para quem desenha. */
+  *vincos(): Generator<{ forca: number; crista: boolean; pontos: [number, number][] }> {
+    for (let c = 1; c < COLUNAS; c++) {
+      let forca = 0;
+      for (let l = 0; l < LINHAS; l++) forca += Math.max(0, this.aperto(c * LINHAS + l)) / LINHAS;
+      if (forca < 0.22) continue;
+      yield { forca: Math.min(1, forca), crista: c % 2 === 1, pontos: Array.from({ length: LINHAS }, (_, l) => [this.x[c * LINHAS + l]!, this.y[c * LINHAS + l]!]) };
+    }
   }
 
   /** a ponta da frente, no tamanho de agora */

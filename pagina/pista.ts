@@ -247,7 +247,7 @@ export class Pista {
       const s = this.#sorte;
       const muitas = Math.round(10 + 46 * forca);
       for (let i = 0; i < muitas; i++) this.#soltar(i % 3 ? "vidro" : "chapa", ponta - s.numero() * 46, 16 + s.numero() * 40, (s.numero() - 0.62) * 9 * (0.5 + forca), 1.5 + s.numero() * 7 * (0.5 + forca * 0.6), 2 + s.numero() * 4.5, 9000);
-      for (let i = 0; i < 9; i++) this.#soltar("poeira", ponta - s.numero() * 30, 4 + s.numero() * 18, (s.numero() - 0.6) * 3, s.numero() * 1.4, 7 + s.numero() * 8, 1500);
+      for (let i = 0; i < 9; i++) this.#soltar("poeira", ponta - s.numero() * 40, 1 + s.numero() * 6, (s.numero() - 0.7) * 5, s.numero() * 0.5, 3 + s.numero() * 5, 1300);
     }
     if (c.grave && c.vez === 1 && n > 0.3 && !corpo.semCapo) {
       corpo.semCapo = true;
@@ -316,7 +316,9 @@ export class Pista {
       c.beginPath();
       c.rect(mundo(k.x) - 40, -240, 180, 242);
       c.clip();
-      c.translate(mundo(k.x) - (k.obstaculo === "loop" ? 118 : 0), h);
+      // o que leva a pancada também sente
+      const recuo = t > 0 ? 5 * Math.exp(-t / 260) * Math.cos(t / 55) : 0;
+      c.translate(mundo(k.x) - (k.obstaculo === "loop" ? 118 : 0) + recuo, h);
       if (k.obstaculo !== "loop") desenharObstaculo(c, k.obstaculo, { t: this.#t / 1000, bateu: entre(t / 500), dados: k.dados });
       c.restore();
     }
@@ -422,7 +424,7 @@ export class Pista {
     f.textAlign = "left";
     f.fillStyle = escuro ? "rgba(255,255,255,.16)" : "rgba(23,23,27,.1)";
     f.fillText(nome.toUpperCase(), 16, -28);
-    for (const x of [450, 810]) alvoReto(f, x, -84, 8);
+    for (const x of [450, 810]) alvoReto(f, x, -64, 9);
     // o chão
     const piso = f.createLinearGradient(0, 0, 0, fundo);
     piso.addColorStop(0, escuro ? "#8b8a86" : "#cfcdc5");
