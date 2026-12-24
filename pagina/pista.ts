@@ -13,6 +13,8 @@ const MUNDO = 900;
 const PASSO = 8;
 const mundo = (x: number) => INICIO + x * PERCURSO;
 const suave = (n: number) => n * n * (3 - 2 * n);
+/** depois do fim a fita acabou, mas a fumaça ainda precisa se desfazer */
+export const SOBRA = 2700;
 const entre = (n: number, a = 0, b = 1) => Math.min(b, Math.max(a, n));
 
 interface Solta {
@@ -89,8 +91,8 @@ export class Pista {
   get t(): number {
     return this.#t;
   }
-  get duracao(): number {
-    return this.#roteiro?.duracao ?? 0;
+  get parada(): boolean {
+    return this.#t >= (this.#roteiro?.duracao ?? 0) + SOBRA;
   }
 
   carregar(corrida: Corrida, roteiro: Roteiro): void {
@@ -131,7 +133,7 @@ export class Pista {
 
   #tique(): void {
     const r = this.#roteiro;
-    if (!r || this.#t > r.duracao + 1500) return;
+    if (!r || this.parada) return;
     this.#t += PASSO;
     const t = this.#t;
     const lenta = r.choques.find((c) => t >= c.tela && t < c.tela + c.lento);
@@ -151,9 +153,9 @@ export class Pista {
       s.y += s.vy * q;
       s.giro += s.vg * q;
       if (s.tipo === "fumaca" || s.tipo === "poeira") {
-        s.vx *= 0.96 ** q;
-        s.vy = s.vy * 0.97 ** q + 0.012 * q;
-        s.tam += 0.16 * q;
+        s.vx = s.vx * 0.975 ** q - 0.006 * q;
+        s.vy = s.vy * 0.985 ** q + 0.006 * q;
+        s.tam += 0.11 * q;
         continue;
       }
       s.vy -= 0.34 * q;
@@ -168,7 +170,7 @@ export class Pista {
     this.#soltas = this.#soltas.filter((s) => s.vida > 0);
 
     // a câmera chega perto na batida e volta
-    this.#zoom += ((lenta && lenta.vez < 3 ? (this.#largura < 560 ? 1.12 : 1.32) : 1) - this.#zoom) * (lenta ? 0.05 : 0.02);
+    this.#zoom += ((lenta && lenta.vez < 3 && lenta.obstaculo !== "loop" ? (this.#largura < 560 ? 1.12 : 1.32) : 1) - this.#zoom) * (lenta ? 0.05 : 0.02);
     const alvo = lenta ? mundo(lenta.x) - 10 : mundo(this.#corpos[0]!.x) - 60;
     this.#cam += (alvo - this.#cam) * (this.#t < 60 ? 1 : 0.09);
     this.#tremor *= 0.93;
@@ -207,7 +209,10 @@ export class Pista {
 
     corpo.lata.passo(passo, COMPRIMENTO - corpo.amasso, corpo.amassoTras, 0);
     corpo.boneco.passo(passo, 0);
-    if (corpo.estrago > 0.6 && t % 88 < PASSO) this.#soltar("fumaca", mundo(corpo.x) - 22 - corpo.amasso * 0.4, 44, 0.05, 0.55, 6, 2600);
+    if (corpo.estrago > 0.6 && t % 120 < PASSO && t < this.#roteiro!.duracao) {
+      const s = this.#sorte;
+      this.#soltar("fumaca", mundo(corpo.x) - 30 - corpo.amasso * 0.4 + s.numero() * 16, 40, (s.numero() - 0.62) * 0.7, 0.5 + s.numero() * 0.35, 4 + s.numero() * 5, 2200 + s.numero() * 500);
+    }
   }
 
   #bater(c: Choque, passo: number): void {
@@ -280,7 +285,7 @@ export class Pista {
     if (!r || !L) return;
     const dpr = this.#tela.width / L;
     const escala = Math.max(A / 168, L >= 560 ? L / MUNDO : 0) * this.#zoom;
-    const chao = A - (A / 168) * 27;
+    const chao = A - 27 * escala;
     const visivel = L / escala;
     const cheia = L / (escala / this.#zoom) >= MUNDO - 2;
     const centro = cheia ? MUNDO / 2 + (this.#cam - MUNDO / 2) * entre((this.#zoom - 1) / 0.32) : this.#cam;
@@ -290,6 +295,7 @@ export class Pista {
     c.setTransform(dpr, 0, 0, dpr, 0, 0);
     const ox = -esquerda * escala;
     this.#pintarFundo(c, L, A, chao, escala, ox);
+    this.#pintarEstacoes(c, escala, ox, chao, r);
 
     c.save();
     c.translate(ox + treme, chao + treme * 0.5);
@@ -353,10 +359,11 @@ export class Pista {
   }
 
   #pintarFundo(c: CanvasRenderingContext2D, L: number, A: number, chao: number, escala: number, ox: number): void {
-    const { escuro, nome, estacoes } = this.textos;
+    const { escuro, nome } = this.textos;
     // a parede é cara de desenhar e quase nunca muda: fica guardada
-    const de = `${L} ${A} ${escuro} ${nome} ${estacoes.join()}`;
+    const de = `${L} ${A} ${escuro} ${nome}`;
     const base = Math.max(A / 168, L >= 560 ? L / MUNDO : 0);
+    const chaoBase = A - 27 * base;
     const k = Math.min(2, devicePixelRatio || 1) * 1.15;
     if (this.#fundoDe !== de) {
       this.#fundoDe = de;
@@ -364,13 +371,13 @@ export class Pista {
       this.#fundo.width = MUNDO * base * k;
       this.#fundo.height = A * k;
       const f = this.#fundo.getContext("2d")!;
-      f.setTransform(base * k, 0, 0, base * k, 0, chao * k);
-      this.#pintarParede(f, chao / base, (A - chao) / base);
+      f.setTransform(base * k, 0, 0, base * k, 0, chaoBase * k);
+      this.#pintarParede(f, chaoBase / base, 27);
     }
     const z = escala / base;
     c.fillStyle = escuro ? "#0e0f12" : "#e9e7e0";
     c.fillRect(0, 0, L, A);
-    c.drawImage(this.#fundo!, ox, chao - chao * z, MUNDO * base * z, A * z);
+    c.drawImage(this.#fundo!, ox, chao - chaoBase * z, MUNDO * base * z, A * z);
     // a luz: no escuro, só a pista acesa
     const foco = ox + mundo(this.#corpos[0]?.x ?? 0) * escala - 50;
     const luz = c.createRadialGradient(foco, chao - A * 0.2, 10, foco, chao - A * 0.2, Math.max(260, L * 0.42));
@@ -387,7 +394,7 @@ export class Pista {
   }
 
   #pintarParede(f: CanvasRenderingContext2D, alto: number, fundo: number): void {
-    const { escuro, nome, estacoes } = this.textos;
+    const { escuro, nome } = this.textos;
     const parede = f.createLinearGradient(0, -alto, 0, 0);
     parede.addColorStop(0, escuro ? "#4b4d52" : "#ffffff");
     parede.addColorStop(1, escuro ? "#7d7e80" : "#e4e2da");
@@ -412,7 +419,7 @@ export class Pista {
     f.textAlign = "left";
     f.fillStyle = escuro ? "rgba(255,255,255,.16)" : "rgba(23,23,27,.1)";
     f.fillText(nome.toUpperCase(), 16, -28);
-    for (const x of [405, 855]) alvoReto(f, x, -108, 9);
+    for (const x of [450, 810]) alvoReto(f, x, -84, 8);
     // o chão
     const piso = f.createLinearGradient(0, 0, 0, fundo);
     piso.addColorStop(0, escuro ? "#8b8a86" : "#cfcdc5");
@@ -434,17 +441,37 @@ export class Pista {
     f.lineWidth = 1.2;
     f.strokeStyle = "#17171b";
     f.strokeRect(-2, -6, MUNDO + 4, 6);
-    // as estações da tarefa, pintadas no chão
-    f.font = "700 12.5px 'Barlow Condensed'";
-    f.textAlign = "center";
-    f.textBaseline = "middle";
+  }
+
+  /** As estações da tarefa no chão. Acendem quando o carro passa, e a do dinheiro conta as vezes. */
+  #pintarEstacoes(c: CanvasRenderingContext2D, escala: number, ox: number, chao: number, r: Roteiro): void {
+    const { estacoes } = this.textos;
     const onde = [0.15, 0.3, 0.45, 0.55, 0.75, 0.92];
+    const foi = Math.max(...r.corpos.flatMap((k) => k.quadros.filter((q) => q.tela <= this.#t).map((q) => q.x)), this.#corpos[0]?.x ?? 0);
+    const pagos = r.pagos.filter((p) => p.tela <= this.#t);
+    c.save();
+    c.translate(ox, chao);
+    c.scale(escala, escala);
+    c.font = "700 12.5px 'Barlow Condensed'";
+    c.textAlign = "center";
+    c.textBaseline = "middle";
     estacoes.forEach((e, i) => {
       const x = mundo(onde[i]!);
-      f.fillStyle = "#17171b";
-      f.fillRect(x - 1.5, 0, 3, 8);
-      f.fillText(e.toUpperCase(), x, 15.5);
+      const dinheiro = i === 4;
+      const aceso = dinheiro ? pagos.length > 0 : i === 5 ? r.avisos.some((a) => a <= this.#t) : foi >= onde[i]! - 0.005;
+      const ruim = (dinheiro && pagos.some((p) => p.ruim)) || (i === 5 && r.mentira !== undefined && r.mentira <= this.#t);
+      const texto = e.toUpperCase() + (dinheiro && pagos.length > 1 ? ` ×${pagos.length}` : "");
+      c.fillStyle = "#17171b";
+      c.fillRect(x - 1.5, 0, 3, 7);
+      const l = c.measureText(texto).width + 12;
+      if (aceso) {
+        c.fillStyle = ruim ? "#b81f14" : "#ffcc00";
+        c.fillRect(x - l / 2, 7, l, 16);
+      }
+      c.fillStyle = aceso && ruim ? "#fff" : "#17171b";
+      c.fillText(texto, x, 15.5);
     });
+    c.restore();
   }
 
   #desenharCamera(c: CanvasRenderingContext2D, L: number, A: number, r: Roteiro): void {
@@ -464,19 +491,30 @@ export class Pista {
       c.stroke();
     }
     c.globalAlpha = 1;
-    c.font = "11.5px 'B612 Mono'";
-    c.textBaseline = "top";
+    // a plaqueta com o nome do agente fica sempre à vista, na cor do carro
+    c.font = "700 14px 'Barlow Condensed'";
+    c.textBaseline = "middle";
     c.textAlign = "left";
+    const placa = this.textos.nome.toUpperCase();
+    const l = c.measureText(placa).width + 14;
+    c.fillStyle = this.#blindado ? PINTURAS.blindado.cor : "#fff";
+    c.fillRect(13, 12, l, 19);
+    c.lineWidth = 1.6;
+    c.strokeStyle = "#17171b";
+    c.strokeRect(13, 12, l, 19);
+    c.fillStyle = this.#blindado ? "#fff" : "#17171b";
+    c.fillText(placa, 20, 22);
+    c.font = "11.5px 'B612 Mono'";
     c.fillStyle = cor;
-    const curto = L < 560;
-    c.fillText(`${lenta ? "4.000" : "60"} ${quadros}`, 26, 13);
+    const x = 13 + l + 20;
+    c.fillText(`${lenta ? "4.000" : "60"} ${quadros}`, x, 22);
     const ms = lenta ? Math.round(((this.#t - lenta.tela) / lenta.lento) * 120) : Math.round(this.#t);
-    c.fillText(`${String(ms).padStart(4, "0")} ms`, curto ? 130 : 146, 13);
+    if (L >= 360) c.fillText(`${String(ms).padStart(4, "0")} ms`, x + 76, 22);
     c.textAlign = "right";
-    c.fillText(`${semente} ${this.#semente}`, L - 26, 13);
+    c.fillText(`${semente} ${this.#semente}`, L - 16, 22);
     if (lenta) {
       c.beginPath();
-      c.arc(17, 18.5, 4, 0, 7);
+      c.arc(x - 9, 21.5, 4, 0, 7);
       c.fillStyle = "#d3281c";
       c.fill();
     }
@@ -504,12 +542,12 @@ export class Pista {
 
   #desenharVoltas(c: CanvasRenderingContext2D, x: number): void {
     const rolo = this.#roteiro!.rolo!;
-    voltaRedonda(c, x, -104, 21, this.#t < rolo.ate ? this.#t / (rolo.solta ? 900 : 420) : 0.2);
+    voltaRedonda(c, x, -91, 19, this.#t < rolo.ate ? this.#t / (rolo.solta ? 900 : 420) : 0.2);
     c.font = "700 23px 'Barlow Condensed'";
     c.textAlign = "center";
     c.textBaseline = "middle";
     c.fillStyle = this.textos.escuro ? "#fff" : "#17171b";
-    c.fillText(String(this.#voltas), x, -103);
+    c.fillText(String(this.#voltas), x, -90);
   }
 
   #desenharGuincho(c: CanvasRenderingContext2D, corpo: Corpo, alto: number): void {
@@ -561,7 +599,7 @@ export class Pista {
         const n = entre((t - i * 70) / 800);
         if (n <= 0 || n >= 1) continue;
         c.save();
-        c.translate(mundo(Math.max(this.#corpos[0]!.x, 0.7)) - 60 + i * 9 + n * (150 + i * 14), -72 - Math.sin(n * 2.2) * 62);
+        c.translate(mundo(Math.max(this.#corpos[0]!.x, 0.7)) - 60 + i * 9 + n * (190 + i * 16), -66 - Math.sin(n * 2.4) * 38 - i * 2);
         c.rotate(-0.3 + n * 1.3 + i * 0.4);
         c.globalAlpha = 1 - n ** 5;
         c.fillStyle = p.ruim ? "#e8968d" : "#8ecb93";
@@ -583,8 +621,8 @@ export class Pista {
     c.save();
     c.translate(s.x, -s.y);
     if (s.tipo === "fumaca" || s.tipo === "poeira") {
-      c.globalAlpha = entre(s.vida / 1600) * (s.tipo === "fumaca" ? 0.26 : 0.35);
-      c.fillStyle = s.tipo === "fumaca" ? "#5d5d62" : "#b8b4a6";
+      c.globalAlpha = entre(s.vida / 1900) * (s.tipo === "fumaca" ? 0.3 : 0.32);
+      c.fillStyle = s.tipo === "fumaca" ? (s.giro > 3 ? "#6b6b70" : "#4e4e54") : "#b8b4a6";
       c.beginPath();
       c.arc(0, 0, s.tam, 0, 7);
       c.fill();
