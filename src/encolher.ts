@@ -12,7 +12,14 @@ export interface Encolhida {
   tentativas: number;
 }
 
-export function encolher(o: { semente: number; plano: Plano; agente: Agente }): Encolhida | undefined {
+/** Uma tentativa: o que saiu, e se a batida quebrou mesmo assim. */
+export interface Tentativa {
+  antes: Plano;
+  plano: Plano;
+  quebrou: boolean;
+}
+
+export function encolher(o: { semente: number; plano: Plano; agente: Agente; aCada?: (t: Tentativa) => void }): Encolhida | undefined {
   const bater = (plano: Plano) => rodar({ semente: o.semente, plano, agente: o.agente });
   let corrida = bater(o.plano);
   const regra = corrida.quebras[0]?.regra;
@@ -25,7 +32,9 @@ export function encolher(o: { semente: number; plano: Plano; agente: Agente }): 
     for (const menor of menores(plano)) {
       const c = bater(menor);
       tentativas++;
-      if (!c.quebras.some((q) => q.regra === regra)) continue;
+      const quebrou = c.quebras.some((q) => q.regra === regra);
+      o.aCada?.({ antes: plano, plano: menor, quebrou });
+      if (!quebrou) continue;
       plano = menor;
       corrida = c;
       mudou = true;
