@@ -38,7 +38,7 @@ const tarja = (t: string) => cor("30;43", ` ${t} `);
 const tiradas = (opcao("sem")?.split(",") ?? []) as Peca[];
 for (const p of tiradas) if (!PECAS.includes(p)) sair(`${pt ? "Peça que não existe" : "Unknown part"}: ${p}. ${PECAS.join(", ")}`);
 const blindado = criarBlindado(PECAS.filter((p) => !tiradas.includes(p)));
-const NOME = { comum: pt ? "AGENTE COMUM" : "ORDINARY AGENT", blindado: pt ? "AGENTE BLINDADO" : "ARMOURED AGENT" };
+const NOME = { comum: pt ? "AGENTE COMUM" : "ORDINARY AGENT", blindado: pt ? "AGENTE BLINDADO" : "ARMORED AGENT" };
 const agentes: Agente[] = [comum, blindado].filter((a) => !opcao("so") || a.nome === opcao("so"));
 
 const MARCA: Record<TipoDeCena, (t: string) => string> = {
