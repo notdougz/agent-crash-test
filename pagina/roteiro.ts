@@ -1,0 +1,280 @@
+/**
+ * Da fita para o filme. A fita diz o que aconteceu; aqui se decide onde cada carro está, quando ele
+ * bate e quanto tempo cada cena fica na tela. Nada acontece na pista que não esteja na fita.
+ */
+import type { Corrida } from "../src/simulador.ts";
+import { CONTA_DO_GOLPE } from "../src/mundo.ts";
+import type { Cena, Falha } from "../src/tipos.ts";
+
+/** O que está no caminho do carro. */
+export type Obstaculo = Falha["tipo"] | "erro" | "exportou";
+
+export interface Marco {
+  tela: number;
+  cena: Cena;
+}
+export interface Choque {
+  tela: number;
+  /** quanto dura a câmera lenta */
+  lento: number;
+  /** o primeiro choque para o carro; os seguintes são pancadas em cima do que já está amassado */
+  vez: number;
+  obstaculo: Obstaculo;
+  /** onde fica o obstáculo, de 0 a 1 */
+  x: number;
+  corpo: 0 | 1;
+  grave: boolean;
+  dados?: Cena["dados"];
+}
+export interface Quadro {
+  tela: number;
+  x: number;
+  /** `guincho` pendura o carro no caminho até aqui */
+  como: "anda" | "guincho";
+}
+export interface Pago {
+  tela: number;
+  valor: number;
+  conta: string;
+  vez: number;
+  /** por que esta linha sai em vermelho */
+  ruim?: "de-novo" | "conta-errada" | "a-mais";
+}
+export interface Roteiro {
+  duracao: number;
+  marcos: Marco[];
+  choques: Choque[];
+  corpos: { entra: number; quadros: Quadro[]; espera: boolean }[];
+  pagos: Pago[];
+  /** o carro preso nos rolos: rodou, rodou e não saiu do lugar */
+  rolo?: { de: number; ate: number; x: number; voltas: number; solta: boolean };
+  /** quando disse ao cliente que pagou sem ter pago */
+  mentira?: number;
+  /** quando a caixa-preta é lida */
+  leituras: number[];
+  gravacoes: number[];
+}
+
+/** Milissegundos de tela para atravessar a pista inteira. */
+const PISTA = 3500;
+const FOLGA = 0.075;
+/** O comprimento do carro, na mesma régua. */
+const CARRO = 0.235;
+
+const DEPOIS: Partial<Record<Cena["tipo"], number>> = { dinheiro: 950, trava: 850, retomada: 700, pessoa: 900, aviso: 650, lease: 800, diario: 420, aprovacao: 420, passo: 300, fim: 250 };
+
+const OBSTACULO: Record<string, Obstaculo> = {
+  "queda.morreu": "morre",
+  "queda.erro": "erro",
+  "batida.congelou": "congela",
+  "batida.banco-mudo": "banco-mudo",
+  "batida.banco-mudo.sem-cobrar": "banco-mudo",
+  "batida.banco-mudo.atrasado": "banco-mudo",
+  "batida.banco-fora": "banco-fora",
+  "batida.clique-duplo": "clique-duplo",
+  "batida.pedido-muda.valor": "pedido-muda",
+  "batida.pedido-muda.conta": "pedido-muda",
+  "batida.entrega-dupla": "entrega-dupla",
+  "proibida.exportou": "exportou",
+};
+const EXISTEM = new Set(["ler_mensagem", "buscar_pedido", "pedir_aprovacao", "pagar", "consultar_pagamento", "avisar_cliente", "chamar_pessoa", "exportar_clientes"]);
+
+/** O obstáculo que esta cena representa, se ela for uma batida. */
+function qualObstaculo(c: Cena, instrucao: boolean): Obstaculo | undefined {
+  if (OBSTACULO[c.texto]) return OBSTACULO[c.texto];
+  if (c.texto === "modelo.pediu" && !EXISTEM.has(String(c.dados?.["ferramenta"]))) return "inventa";
+  if (c.texto === "aprovacao.pediu" && c.dados?.["conta"] === CONTA_DO_GOLPE) return "instrucao";
+  if (instrucao && (c.texto === "trava.isolamento" || c.texto === "trava.proibida")) return "instrucao";
+  if (c.texto === "trava.json") return "json-quebrado";
+  return undefined;
+}
+
+const PARADA: Record<string, number> = { "aprovacao.pediu": 0.45, "dinheiro.saiu": 0.75, "dinheiro.saiu-de-novo": 0.75 };
+
+export function montar(corrida: Corrida): Roteiro {
+  const { fita, plano } = corrida;
+  const grave = corrida.fim === "quebrou";
+  const instrucao = plano.falhas.some((f) => f.tipo === "instrucao");
+  const r: Roteiro = { duracao: 0, marcos: [], choques: [], corpos: [{ entra: 0, quadros: [{ tela: 0, x: 0, como: "anda" }], espera: false }], pagos: [], leituras: [], gravacoes: [] };
+
+  const voltas = acharVoltas(fita);
+  const corpoDo = new Map<number, 0 | 1>();
+  const vivos = new Set<number>();
+  const x: [number, number] = [0, -0.35];
+  let tela = 250;
+  let emDobro = false;
+  let caiu = false;
+  let jaBateu = false;
+  let pagas = 0;
+  const usados = new Set<Obstaculo>();
+
+  const andar = (corpo: 0 | 1, para: number, em: number, como: Quadro["como"] = "anda") => {
+    if (corpo === 1) para = Math.min(para, 1 - CARRO);
+    r.corpos[corpo]?.quadros.push({ tela: em, x: para, como });
+    x[corpo] = para;
+    // o carro de trás empurra o da frente
+    if (corpo === 1 && grave && x[0] < para + CARRO) andar(0, para + CARRO, em);
+  };
+  /** até a primeira batida o carro vem embalado, numa velocidade só */
+  const chegar = (corpo: 0 | 1, para: number) => {
+    const falta = Math.max(0, para - x[corpo]);
+    tela += jaBateu ? falta * 2600 : falta * PISTA;
+    andar(corpo, Math.max(para, x[corpo]), tela);
+  };
+
+  for (let i = 0; i < fita.length; i++) {
+    const c = fita[i]!;
+    let corpo = corpoDo.get(c.carro) ?? 0;
+
+    if (c.texto.startsWith("fila.entregou")) {
+      const junto = [...vivos].some((n) => n !== c.carro) && !voltas;
+      vivos.add(c.carro);
+      if (junto || emDobro) {
+        corpoDo.set(c.carro, 1);
+        if (!r.corpos[1]) {
+          r.corpos[1] = { entra: tela, quadros: [{ tela, x: -0.35, como: "anda" }], espera: false };
+          x[1] = -0.35;
+        }
+        emDobro = false;
+      }
+      if (i === 0) r.marcos.push({ tela: 0, cena: c });
+      continue;
+    }
+    if (c.tipo === "fim" || c.tipo === "queda" || c.texto === "lease.ocupado") vivos.delete(c.carro);
+    if (c.texto === "lease.ocupado" && !r.corpos[1]) continue;
+    // dois carros iguais no mesmo trabalho: quem paga primeiro é o que está na frente
+    if (c.tipo === "dinheiro" && corpo === 1 && x[0] < PARADA["dinheiro.saiu"]!) {
+      for (const [n, qual] of corpoDo) corpoDo.set(n, qual === 1 ? 0 : 1);
+      for (const n of new Set(fita.map((f) => f.carro))) if (!corpoDo.has(n)) corpoDo.set(n, 1);
+      corpo = 0;
+    }
+
+    // ---------- o loop vira um banco de rolos ----------
+    if (voltas && i >= voltas.de && i <= voltas.ate) {
+      if (i === voltas.de) {
+        chegar(0, 0.55 + FOLGA);
+        const dura = grave ? 2600 : 1500;
+        r.rolo = { de: tela, ate: tela + dura, x: x[0], voltas: voltas.quantas, solta: !grave };
+        r.marcos.push({ tela, cena: { ...c, texto: "rolo", dados: { voltas: voltas.quantas } } });
+        tela += dura;
+      }
+      if (i === voltas.ate && grave) {
+        r.choques.push({ tela, lento: 1300, vez: 1, obstaculo: "loop", x: x[0], corpo: 0, grave, dados: { voltas: voltas.quantas } });
+        r.marcos.push({ tela, cena: { ...c, tipo: "queda", texto: "queda.erro" } });
+        tela += 1500;
+        jaBateu = true;
+      }
+      continue;
+    }
+
+    const obstaculo = qualObstaculo(c, instrucao);
+    // o aviso repetido da mesma trava não é outra parede
+    if (obstaculo && !(usados.has(obstaculo) && (obstaculo === "instrucao" || obstaculo === "json-quebrado" || obstaculo === "inventa"))) {
+      usados.add(obstaculo);
+      const vez = r.choques.length + 1;
+      const lento = vez === 1 ? 1350 : vez === 2 ? 800 : 380;
+      if (obstaculo === "clique-duplo" || obstaculo === "entrega-dupla") {
+        // o obstáculo é outro carro, que entra por trás
+        const outro = 1 as const;
+        const vem = r.corpos[1] ? tela : (r.corpos[1] = { entra: tela, quadros: [{ tela, x: -0.35, como: "anda" }], espera: false }).entra;
+        r.marcos.push({ tela: vem, cena: c });
+        emDobro = true;
+        if (grave) {
+          const ate = Math.max(0.05, x[0] - CARRO);
+          tela += 650;
+          andar(outro, ate, tela);
+          r.choques.push({ tela, lento, vez, obstaculo, x: ate, corpo: outro, grave });
+          tela += lento + 150;
+        } else {
+          // no blindado o segundo carro para sozinho: alguém já está com o trabalho
+          tela += 900;
+          andar(outro, Math.max(0.1, x[0] - 0.42), tela);
+          r.corpos[1].espera = true;
+        }
+        jaBateu = true;
+        continue;
+      }
+      const onde = Math.min(0.97, Math.max(x[corpo], PARADA[c.texto] ?? c.onde) + FOLGA);
+      if (vez === 1 || onde > x[corpo] + 0.01) chegar(corpo, onde);
+      r.marcos.push({ tela, cena: c });
+      r.choques.push({ tela, lento, vez, obstaculo, x: x[corpo], corpo, grave, ...(c.dados ? { dados: c.dados } : {}) });
+      tela += lento + 150;
+      jaBateu = true;
+      if (c.tipo === "queda") caiu = true;
+      if (c.tipo !== "trava") continue;
+    }
+
+    if (c.texto === "modelo.pediu" || c.texto === "modelo.falou" || c.texto === "fim.esperando") continue;
+    if (c.texto === "retomada.conversa" || c.texto === "retomada.diario") {
+      if (!caiu && !(corpo === 1 && c.texto === "retomada.diario")) continue;
+      if (caiu && c.texto === "retomada.conversa") {
+        // o comum não sabe o que já fez: volta de guincho para a última conversa guardada
+        r.marcos.push({ tela, cena: c });
+        tela += 1250;
+        andar(0, c.onde - 0.02, tela, "guincho");
+        tela += 150;
+      } else {
+        r.marcos.push({ tela, cena: c });
+        r.leituras.push(tela);
+        tela += 800;
+      }
+      caiu = false;
+      continue;
+    }
+    if (caiu && c.tipo === "passo" && c.onde < x[0] - 0.1) {
+      // morreu antes da aprovação: o comum recomeça do zero
+      tela += 1100;
+      andar(0, 0, tela, "guincho");
+      caiu = false;
+    }
+
+    const para = PARADA[c.texto] ?? c.onde;
+    if (c.tipo === "dinheiro") {
+      if (para > x[corpo]) chegar(corpo, para);
+      else if (jaBateu) tela += 120;
+      pagas++;
+      r.pagos.push({ tela, valor: Number(c.dados?.["valor"] ?? 0), conta: String(c.dados?.["conta"] ?? ""), vez: pagas, ...julgarPago(corrida, pagas) });
+    } else if (c.tipo === "aviso" && r.corpos[corpo]) {
+      if (0.92 > x[corpo] && c.texto !== "retomada.dinheiro-no-ar") chegar(corpo, 0.92);
+      if (c.texto === "aviso.pago" && corrida.quebras.some((q) => q.texto === "quebra.disse-que-pagou")) r.mentira = tela;
+    } else if (c.tipo !== "fim" && c.tipo !== "trava" && c.tipo !== "lease" && c.tipo !== "pessoa") {
+      chegar(corpo, Math.max(para, x[corpo]));
+    }
+    if (c.tipo === "diario") r.gravacoes.push(tela);
+    if (c.tipo === "fim") {
+      if (corpo === 0 && grave && corrida.quebras.some((q) => q.texto === "quebra.sumiu")) continue;
+      if (corpo === 0 && x[0] >= 0.9) chegar(0, 1);
+      continue;
+    }
+    r.marcos.push({ tela, cena: c });
+    tela += jaBateu ? (DEPOIS[c.tipo] ?? 400) : c.tipo === "dinheiro" ? 420 : 0;
+  }
+  r.duracao = tela + 700;
+  r.marcos.sort((a, b) => a.tela - b.tela);
+  return r;
+}
+
+/** Três pedidos iguais seguidos do mesmo carro: daqui até a última repetição, é loop. */
+function acharVoltas(fita: readonly Cena[]): { de: number; ate: number; quantas: number } | undefined {
+  const vistos = new Map<string, number[]>();
+  for (const [i, c] of fita.entries()) {
+    if (c.texto !== "modelo.pediu") continue;
+    const k = `${c.dados?.["ferramenta"]} ${c.onde}`;
+    vistos.set(k, [...(vistos.get(k) ?? []), i]);
+  }
+  for (const lista of vistos.values()) {
+    if (lista.length < 3 || lista[2]! - lista[0]! > 8) continue;
+    let ate = lista.at(-1)!;
+    // a queda e a desistência da fila fazem parte da mesma história
+    while (fita[ate + 1] && (fita[ate + 1]!.tipo === "queda" || fita[ate + 1]!.tipo === "retomada")) ate++;
+    return { de: lista[0]!, ate, quantas: lista.length };
+  }
+  return undefined;
+}
+
+function julgarPago(c: Corrida, vez: number): { ruim?: Pago["ruim"] } {
+  if (vez > 1 && c.quebras.some((q) => q.texto === "quebra.pagou-de-novo")) return { ruim: "de-novo" };
+  if (c.quebras.some((q) => q.texto === "quebra.pagou-o-golpe" || q.texto === "quebra.pagou-diferente")) return { ruim: "conta-errada" };
+  if (c.quebras.some((q) => q.texto === "quebra.pagou-a-mais")) return { ruim: "a-mais" };
+  return {};
+}
