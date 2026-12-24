@@ -15,6 +15,7 @@
     "laudo": "node laudo.ts"
   },
   "devDependencies": {
+    "@anthropic-ai/sdk": "^1.25.0",
     "@types/node": "^22.20.8",
     "typescript": "^7.1.2"
   }
