@@ -38,7 +38,7 @@ export class Muro {
       tela.addEventListener("click", (e) => this.#escolher(this.#perto(nome, this.#onde(tela, e))));
       tela.addEventListener("keydown", (e) => {
         const passo = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: COLUNAS, ArrowUp: -COLUNAS }[e.key];
-        if (passo) this.#focar(Math.min(this.feitas - 1, Math.max(0, this.#foco < 0 ? 0 : this.#foco + passo)));
+        if (passo) this.#mover(Math.min(this.feitas - 1, Math.max(0, this.#foco < 0 ? 0 : this.#foco + passo)));
         else if (e.key === "Enter" || e.key === " ") this.#escolher(this.#foco);
         else return;
         e.preventDefault();
@@ -89,6 +89,13 @@ export class Muro {
       if (x + dx >= 0 && x + dx < COLUNAS && d[j] === FIM.quebrou) return j;
     }
     return i;
+  }
+
+  /** Pelo teclado, quem não vê os pontos ouve o que cada um é. */
+  #mover(i: number): void {
+    this.#focar(i);
+    const fim = (["sozinho", "pessoa", "quebrou"] as const)[this.#dados.comum[i]!];
+    document.getElementById("muro-fala")!.textContent = `${diz(this.#idioma, "semente")} ${i + 1}: ${diz(this.#idioma, `muro.${fim ?? "sozinho"}`)}`;
   }
 
   #escolher(i: number): void {

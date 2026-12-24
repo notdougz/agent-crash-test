@@ -196,10 +196,12 @@ class Lado {
       nota.querySelector("b")!.textContent = dizer(idioma, `peca.${peca}.nome`);
       nota.querySelector("small")!.textContent = `(${dizer(idioma, `peca.${peca}.tecnico`)}).`;
       nota.querySelector("em")!.textContent = this.#prova(tirar);
+    } else if (this.nome === "blindado" && fora.length) {
+      nota.textContent = diz(idioma, "laudo.sem", { pecas: fora.map((p) => `“${dizer(idioma, `peca.${p}.nome`)}”`).join(", ") });
     } else if (this.nome === "comum" && qual !== "sorteada" && qual !== "menor") {
       const { batidas, sementes } = laudo.umaFalhaPorVez;
       nota.textContent = diz(idioma, "laudo.taxa", { q: numero(idioma, batidas[qual].comumQuebrou), n: numero(idioma, sementes) });
-    } else if (fora.length) nota.textContent = diz(idioma, "laudo.sem", { pecas: fora.map((p) => dizer(idioma, `peca.${p}.nome`).toLowerCase()).join(", ") });
+    }
     return [selo, frase, nota];
   }
 }
@@ -224,11 +226,14 @@ function lerEndereco(): void {
   fora = PECAS.filter((p) => sem?.startsWith("sem-") && sem.slice(4).split("+").includes(p));
 }
 
+/** O endereço da página é sempre o da batida que está na tela. */
+const enderecar = () => history.replaceState(null, "", `${location.pathname}${location.search}#${qual}/${semente}${fora.length ? `/sem-${fora.join("+")}` : ""}`);
+
 function abrir(q: Qual, s: number, sem: Peca[] = [], rolar = false): void {
   qual = q;
   semente = s;
   fora = sem;
-  history.replaceState(null, "", `${location.pathname}${location.search}#${q}/${s}${sem.length ? `/sem-${sem.join("+")}` : ""}`);
+  enderecar();
   bater();
   if (rolar) {
     e("pistas").scrollIntoView({ behavior: parado() ? "auto" : "smooth", block: "start" });
@@ -388,7 +393,7 @@ medir();
 e("de-novo").addEventListener("click", aoVivo(bater));
 e("outra").addEventListener("click", aoVivo(() => abrir(qual === "menor" ? "sorteada" : qual, outraSemente(), fora)));
 e("copiar").addEventListener("click", async () => {
-  if (!location.hash) abrir(qual, semente, fora);
+  enderecar();
   await navigator.clipboard.writeText(location.href).catch(() => undefined);
   e("copiar").textContent = diz(idioma, "copiado");
   setTimeout(() => (e("copiar").textContent = diz(idioma, "copiar")), 1800);

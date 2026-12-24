@@ -354,7 +354,7 @@ export class Pista {
     }
 
     for (const s of this.#soltas) this.#desenharSolta(c, s);
-    if (r.rolo && this.#t > r.rolo.de) this.#desenharVoltas(c, mundo(r.rolo.x) - 75);
+    if (r.rolo && this.#t > r.rolo.de && (this.#t < r.rolo.ate + 700 || this.#corpos[0]!.x < r.rolo.x + 0.01)) this.#desenharVoltas(c, mundo(r.rolo.x) - 75);
     this.#desenharNotas(c, r);
     c.restore();
 

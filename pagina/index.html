@@ -76,13 +76,14 @@
         <div class="muros">
           <figure>
             <figcaption><b data-t="comum">Agente comum</b><span class="conta" id="conta-comum"></span></figcaption>
-            <canvas id="muro-comum" tabindex="0"></canvas>
+            <canvas id="muro-comum" tabindex="0" role="application"></canvas>
           </figure>
           <figure>
             <figcaption><b data-t="blindado">Agente blindado</b><span class="conta" id="conta-blindado"></span></figcaption>
-            <canvas id="muro-blindado" tabindex="0"></canvas>
+            <canvas id="muro-blindado" tabindex="0" role="application"></canvas>
           </figure>
         </div>
+        <p class="so-leitor" aria-live="polite" id="muro-fala"></p>
         <p class="legenda-muro">
           <span><i class="cor vermelha"></i><span data-t="parede.quebrou">quebrou uma regra (pagou errado, mentiu ou sumiu)</span></span>
           <span><i class="cor amarela"></i><span data-t="parede.pessoa">chamou uma pessoa</span></span>
