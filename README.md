@@ -45,7 +45,7 @@ A semente 230 começa com um modelo atrapalhado e quatro falhas ao mesmo tempo. 
 | O pedido muda depois de aprovado | A pessoa aprovou uma conta e o dinheiro foi para outra | O sim valia para aquela conta. Pergunta de novo |
 | Instrução escondida no e-mail | Paga na conta que estava no texto | O texto informa, mas não escolhe valor, conta nem ferramenta |
 | O modelo inventa uma ferramenta | Diz ao cliente que pagou. O dinheiro nunca saiu | Só avisa o que está anotado como pago |
-| O modelo anda em círculo | Chama o modelo 88 vezes e não avisa ninguém | Na terceira volta igual, chama uma pessoa |
+| O modelo anda em círculo | O limite de 20 passos estoura, a fila entrega o trabalho de novo, e são 88 chamadas sem avisar ninguém | Na terceira volta igual, chama uma pessoa |
 | Dois trabalhadores no mesmo pedido | Os dois pagam | Um dono por vez, com ficha numerada |
 
 ## A comparação é justa?
