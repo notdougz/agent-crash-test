@@ -69,6 +69,7 @@ export class Pista {
   #roteiro: Roteiro | undefined;
   #semente = 0;
   #resiste = false;
+  #semCaixa = false;
   #sorte: Sorteio = criarSorteio(0, "cena");
   #corpos: Corpo[] = [];
   #soltas: Solta[] = [];
@@ -95,7 +96,8 @@ export class Pista {
     return this.#t >= (this.#roteiro?.duracao ?? 0) + SOBRA;
   }
 
-  carregar(corrida: Corrida, roteiro: Roteiro): void {
+  carregar(corrida: Corrida, roteiro: Roteiro, semCaixa = false): void {
+    this.#semCaixa = semCaixa;
     this.#roteiro = roteiro;
     this.#semente = corrida.semente;
     this.#sorte = criarSorteio(corrida.semente, "cena");
@@ -338,6 +340,7 @@ export class Pista {
         aceso: corpo.estrago < 0.1,
         gravando: Math.max(0, brilho) * 5,
         escuro: e,
+        semCaixa: this.#semCaixa,
       });
       if (brilho > 0 && this.#blindado && i === (r.corpos[1]?.espera && this.#t > r.corpos[1].entra + 1200 && leitura ? 1 : 0)) {
         c.beginPath();

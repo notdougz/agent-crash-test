@@ -99,6 +99,8 @@ export interface Aparencia {
   aceso: boolean;
   gravando: number;
   escuro: boolean;
+  /** sem o diário, o lugar da caixa-preta fica vazio */
+  semCaixa?: boolean;
 }
 
 /** Desenha com a origem na traseira, no chão. O eixo y do carro sobe. */
@@ -221,9 +223,11 @@ export function desenharCarro(ctx: CanvasRenderingContext2D, lata: Lata, boneco:
   // a caixa-preta, que na verdade é laranja, no porta-malas do blindado
   if (a.pintura.gaiola) {
     caminho(reta([[8, 36.5], [23, 36.5], [23, 26.5], [8, 26.5]]));
-    ctx.fillStyle = "#f07a1c";
+    ctx.fillStyle = a.semCaixa ? "#0f2a26" : "#f07a1c";
     ctx.fill();
     ctx.stroke();
+  }
+  if (a.pintura.gaiola && !a.semCaixa) {
     lata.dobra(19, 31.5, q);
     ctx.beginPath();
     ctx.arc(q[0], -q[1], 2 + a.gravando, 0, 7);

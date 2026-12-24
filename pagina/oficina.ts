@@ -3,6 +3,7 @@ import laudo from "../dados/laudo.json" with { type: "json" };
 import { PECAS, type Peca } from "../src/blindado.ts";
 import { REGRAS } from "../src/juiz.ts";
 import { dizer, type Idioma } from "../src/textos.ts";
+import { Elevador } from "./elevador.ts";
 import { diz, numero } from "./textos.ts";
 import type { Lote, Pedido } from "./trabalhador.ts";
 
@@ -28,11 +29,14 @@ export class Oficina {
   #idioma: Idioma;
   #numero = 0;
   #leva = 0;
+  readonly elevador = new Elevador(document.getElementById("elevador") as HTMLCanvasElement);
+  readonly #quieto: () => boolean;
   #ultimo: Extract<Lote, { tipo: "oficina" }> | undefined;
 
-  constructor(idioma: Idioma, enviar: (p: Pedido) => void, abrir: (semente: number) => void) {
+  constructor(idioma: Idioma, enviar: (p: Pedido) => void, quieto: () => boolean, abrir: (semente: number) => void) {
     this.#idioma = idioma;
     this.#enviar = enviar;
+    this.#quieto = quieto;
     this.#abrir = abrir;
     this.#e("bater-oficina").addEventListener("click", () => {
       this.#leva = (this.#leva + 1) % 5;
@@ -72,10 +76,19 @@ export class Oficina {
     this.#enviar({ tipo: "oficina", numero: ++this.#numero, de, ate: de + LEVA, pecas: PECAS.filter((p) => !this.#fora.has(p)) });
   }
 
+  iluminar(escuro: boolean): void {
+    this.elevador.escuro = escuro;
+    this.elevador.desenhar();
+  }
+
   receber(l: Extract<Lote, { tipo: "oficina" }>): void {
     if (l.numero !== this.#numero) return;
+    const comecou = !this.#ultimo;
     this.#ultimo = l;
     this.#mostrar();
+    this.elevador.semCaixa = this.#fora.has("diario");
+    this.elevador.bater(l.quebrou, comecou);
+    if (this.#quieto()) this.elevador.assentar();
   }
 
   #mostrar(): void {
@@ -86,6 +99,7 @@ export class Oficina {
     visor.classList.toggle("ruim", !!l?.quebrou);
     const de = this.#leva * LEVA + 1;
     this.#e("visor-de").textContent = diz(id, "visor.de", { n: numero(id, l?.feitas ?? 0), de: numero(id, de), ate: numero(id, de + LEVA - 1) });
+    this.#e("regras-titulo").textContent = l?.quebrou ? diz(id, "oficina.regras") : "";
     const maior = Math.max(1, ...REGRAS.map((r) => l?.regras[r] ?? 0));
     this.#e("regras").replaceChildren(
       ...REGRAS.filter((r) => l?.regras[r]).map((r) => {
