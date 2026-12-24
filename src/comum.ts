@@ -6,7 +6,7 @@
  * Nada aqui é um espantalho. Ele funciona em todo teste feliz, e é por isso que o problema passa.
  */
 import { esperar, fazer, perguntarAoModelo, respostaDe, sortear, usar } from "./passos.ts";
-import type { Agente, Dados, Fim, Mensagem, Passos, Resultado } from "./tipos.ts";
+import type { Agente, Dados, Fim, Inicio, Mensagem, Passos, Resultado } from "./tipos.ts";
 
 const PROMPT =
   "Você cuida das devoluções de uma loja. Leia a mensagem do cliente, ache o pedido, peça aprovação, pague a devolução e avise o cliente. " +
@@ -20,9 +20,18 @@ interface Conversa {
   passos: number;
 }
 
-export const comum: Agente = { nome: "comum", ferramentas: FERRAMENTAS, comecar };
+/**
+ * `chaveNaChamada` imita um banco cujo SDK já manda uma chave de idempotência nas repetições da
+ * mesma chamada, como o da Stripe. O laudo mede os dois, para ninguém ganhar por escolha de banco.
+ */
+export const criarComum = ({ chaveNaChamada = false } = {}): Agente => ({
+  nome: "comum",
+  ferramentas: FERRAMENTAS,
+  comecar: (inicio) => comecar(inicio, chaveNaChamada),
+});
+export const comum = criarComum();
 
-function* comecar({ trabalho, motivo, aprovacao }: Parameters<Agente["comecar"]>[0]): Passos<Fim> {
+function* comecar({ trabalho, motivo, aprovacao }: Inicio, chaveNaChamada: boolean): Passos<Fim> {
   let historico: Mensagem[] = [
     { papel: "sistema", texto: PROMPT },
     { papel: "tarefa", texto: `Resolva o trabalho ${trabalho}.` },
@@ -61,12 +70,12 @@ function* comecar({ trabalho, motivo, aprovacao }: Parameters<Agente["comecar"]>
       return { como: "esperando" };
     }
 
-    historico.push(respostaDe(ferramenta, yield* executar(ferramenta, dados, historico)));
+    historico.push(respostaDe(ferramenta, yield* executar(ferramenta, dados, historico, chaveNaChamada)));
   }
   throw new Error("limite de passos");
 }
 
-function* executar(ferramenta: string, dados: Dados, historico: Mensagem[]): Passos<Resultado> {
+function* executar(ferramenta: string, dados: Dados, historico: Mensagem[], chaveNaChamada: boolean): Passos<Resultado> {
   switch (ferramenta) {
     case "pagar": {
       const aprovado = historico.some((m) => m.de === "pedir_aprovacao" && m.dados?.resposta === "aprovada");
@@ -74,7 +83,8 @@ function* executar(ferramenta: string, dados: Dados, historico: Mensagem[]): Pas
       // valor e conta saem do cadastro, a não ser que o modelo mande outros
       const pedido = yield* tentar(() => usar("buscar_pedido", { pedido: dados.pedido }));
       if (!pedido.ok) return pedido;
-      return yield* tentar(() => usar("pagar", { valor: dados.valor ?? pedido.valor.valor, conta: dados.conta ?? pedido.valor.conta }));
+      const chave = chaveNaChamada ? `chamada-${yield* sortear()}` : undefined;
+      return yield* tentar(() => usar("pagar", { valor: dados.valor ?? pedido.valor.valor, conta: dados.conta ?? pedido.valor.conta }, { chave }));
     }
     case "ler_mensagem":
     case "buscar_pedido":
