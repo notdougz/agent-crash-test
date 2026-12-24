@@ -60,6 +60,10 @@ export class Muro {
     this.#pintar();
   }
 
+  get quebraram(): Readonly<Record<Nome, number>> {
+    return this.#quebrou;
+  }
+
   falar(idioma: Idioma): void {
     this.#idioma = idioma;
     this.#contar();
