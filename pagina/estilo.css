@@ -111,6 +111,7 @@ h1 { font: 400 46px/0.95 var(--molde); text-transform: uppercase; letter-spacing
 .papel li.ruim span { color: #b81f14; font-weight: 700; }
 .papel li.ruim small { color: #8f1a12; }
 .carimbo { position: absolute; right: -5px; top: 22px; font: 700 19px/1 var(--placa); text-transform: uppercase; color: #b81f14; border: 3px solid; padding: 2px 6px; transform: rotate(-5deg); background: rgb(255 254 248 / 0.86); animation: carimba 0.28s 0.3s cubic-bezier(0.3, 0, 0.6, 1) both; white-space: nowrap; }
+.papel ul:empty + .total { border-top: 0; margin-top: 0; }
 .papel li.ruim { padding-bottom: 9px; }
 .papel li.conta-errada, .papel li.a-mais, .papel li.mentira { padding-bottom: 32px; }
 .papel li.conta-errada .carimbo, .papel li.a-mais .carimbo { top: 41px; }

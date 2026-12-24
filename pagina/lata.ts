@@ -110,12 +110,11 @@ export class Lata {
         const limite = frente - (COLUNAS - 1 - Math.floor(i / LINHAS)) * GOMO;
         if (x[i]! > limite) {
           x[i] = limite - this.#sorte.numero() * 0.8;
-          // a chapa que não tem para onde ir sobe ou desce, e é isso que faz a sanfona
-          y[i] = y[i]! + (this.#sorte.numero() - 0.38) * 1.5;
+          y[i] = y[i]! + (this.#sorte.numero() - 0.5) * 0.9;
         }
         if (x[i]! < tras) {
           x[i] = tras + this.#sorte.numero() * 0.8;
-          y[i] = y[i]! + (this.#sorte.numero() - 0.4) * 1.2;
+          y[i] = y[i]! + (this.#sorte.numero() - 0.5) * 0.9;
         }
         if (y[i]! < 3) y[i] = 3;
       }
@@ -126,7 +125,9 @@ export class Lata {
       if (aperto < 0.3) continue;
       const c = Math.floor(i / LINHAS);
       const l = i % LINHAS;
-      y[i] = y[i]! + (c % 2 ? 1.9 : -1.7) * (aperto - 0.3) * (0.2 + l / LINHAS);
+      // a dobra parte da altura de fábrica, então cresce até um limite e não levanta o carro
+      const dobrada = BASE + l * PASSO_Y + (c % 2 ? 13 : -15) * (aperto - 0.3) * (0.15 + l / LINHAS);
+      y[i] = y[i]! + (dobrada - y[i]!) * 0.12;
     }
     for (let i = 0; i < N; i++) {
       const dx = x[i]! - this.#cx[i]!;

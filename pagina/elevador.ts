@@ -32,7 +32,7 @@ export class Elevador {
       this.#boneco = new Boneco(this.#resiste);
       this.#amasso = this.#estrago = 0;
     }
-    this.#alvo = quebrou ? Math.min(76, 34 + Math.log2(quebrou) * 5) : 16;
+    this.#alvo = quebrou ? Math.min(76, 34 + Math.log2(quebrou) * 5) : 26;
     this.#treme = quebrou ? 5 : 2;
     this.#calmo = 0;
     this.#acordar();

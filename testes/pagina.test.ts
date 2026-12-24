@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import laudo from "../dados/laudo.json" with { type: "json" };
+import { BLINDADO, COMPRIMENTO, COMUM, Lata } from "../pagina/lata.ts";
 import { montar } from "../pagina/roteiro.ts";
 import { quemSalvou } from "../pagina/salvou.ts";
 import { INGLES } from "../pagina/textos.ts";
@@ -51,4 +52,17 @@ test("nada embutido no HTML, porque a política de conteúdo não deixa passar",
 test("o número da chave única no texto é o do laudo", () => {
   assert.match(html, new RegExp(`390 para ${laudo.semUmaPeca.chave.quebrou} quebras`));
   assert.match(INGLES["oficio.defeito-2"]!, new RegExp(`390 to ${laudo.semUmaPeca.chave.quebrou} broken`));
+});
+
+test("a lataria amassa, mas não voa nem explode", () => {
+  for (const [metal, amasso, teto] of [[COMUM, 66, 84], [BLINDADO, 24, 80]] as const)
+    for (let semente = 1; semente <= 20; semente++) {
+      const lata = new Lata(metal, semente);
+      for (let t = 0; t < 12_000; t += 8) lata.passo(8, COMPRIMENTO - Math.min(amasso, t / 6));
+      const { x, y } = lata;
+      assert.ok(x.every(Number.isFinite) && y.every(Number.isFinite), `semente ${semente}: virou NaN`);
+      assert.ok(Math.max(...y) < teto, `semente ${semente}: teto em ${Math.max(...y)}`);
+      assert.ok(Math.min(...y) < 12, `semente ${semente}: saiu do chão`);
+      assert.ok(lata.frente <= COMPRIMENTO - amasso + 1, `semente ${semente}: atravessou a parede`);
+    }
 });

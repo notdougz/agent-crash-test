@@ -222,7 +222,7 @@ export class Pista {
     if (t < 0 || t > c.lento) return;
     const corpo = this.#corpos[c.corpo];
     if (!corpo) return;
-    const forca = c.grave ? (c.vez === 1 ? 1 : 0.35) : c.vez === 1 ? 0.36 : 0.12;
+    const forca = c.grave ? (c.vez === 1 ? 1 : 0.35) : c.vez === 1 ? 0.5 : 0.12;
     const n = entre(t / (c.lento * 0.55));
     const quanto = 1 - (1 - n) ** 2.2;
     const porTras = c.obstaculo === "clique-duplo" || c.obstaculo === "entrega-dupla";
