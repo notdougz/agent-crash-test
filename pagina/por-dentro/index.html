@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Como foi feito o Crash Test</title>
+    <meta name="description" content="O simulador, as nove proteções e o que ele achou, para quem é da área." />
+    <meta name="robots" content="noindex" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#f3f1ea" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#131417" media="(prefers-color-scheme: dark)" />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://crashtest.techdoug.com/por-dentro/" />
+    <meta property="og:title" content="Como foi feito o Crash Test" />
+    <meta property="og:description" content="O simulador, as nove proteções e o que ele achou, para quem é da área." />
+    <meta property="og:image" content="https://crashtest.techdoug.com/compartilhar.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Dois carros de teste. O sem proteção está destruído, embaixo do número 6.122. O com proteção está inteiro, embaixo do zero." />
+    <meta property="og:locale" content="pt_BR" />
+    <meta property="og:locale:alternate" content="en_US" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="canonical" href="https://crashtest.techdoug.com/por-dentro/" />
+    <link rel="icon" href="/icone.svg" type="image/svg+xml" />
+    <script src="/antes.js"></script>
+    <link rel="stylesheet" href="../galpao.css" />
+    <link rel="stylesheet" href="./por-dentro.css" />
+    <script type="module" src="./por-dentro.ts"></script>
+  </head>
+  <body data-titulo="titulo.dentro">
+    <header class="topo">
+      <a class="volta" href="../" data-t="dentro.volta">Voltar para a pista</a>
+      <div class="chaves">
+        <button type="button" id="idioma" lang="en" aria-label="Read in English">EN</button>
+        <button type="button" id="luz" aria-pressed="false" aria-label="Luz do galpão"></button>
+      </div>
+    </header>
+
+    <main>
+      <section class="faixa abertura">
+        <h1 data-t="dentro.titulo">Como foi feito</h1>
+        <p data-t="dentro.texto">Um agente de IA que mexe com dinheiro vai encontrar banco mudo, servidor que cai e <span class="inteiro">e-mail</span> mal-intencionado. Dá para testar tudo isso antes, 10 mil vezes, e repetir cada falha igual.</p>
+      </section>
+
+      <section class="faixa par" aria-labelledby="titulo-motor">
+        <div>
+          <h2 id="titulo-motor" data-t="motor.titulo">O agente que bate é o agente que roda</h2>
+          <p data-t="motor.gerador">O agente é um gerador: ele só devolve o próximo pedido e espera a resposta. No simulador, quem responde é um relógio de mentira, que pode matar o processo entre duas linhas. Fora dele, um executor de poucas linhas responde com <code>await</code>, com o modelo e o banco de verdade. O código do agente é o mesmo arquivo.</p>
+          <p data-t="motor.semente">Cada teste tem um número, a semente. O mesmo número repete a mesma batida em qualquer computador.</p>
+          <p data-t="motor.juiz">O juiz não pergunta ao agente o que ele fez. Ele lê o extrato do banco, as aprovações e os avisos ao cliente.</p>
+        </div>
+        <pre><code><i data-t="codigo.1">// escreve "vou pagar" antes de pagar</i>
+yield* this.anotarFato(intencao);
+<i data-t="codigo.2">// só volta sabendo se o dinheiro saiu</i>
+const deu = yield* this.pagarComCuidado(intencao);
+<i data-t="codigo.3">// ainda na dúvida? quem decide é uma pessoa</i>
+if (!deu) yield* this.chamarPessoa("o banco não respondeu");</code></pre>
+      </section>
+
+      <section class="faixa oficina" aria-labelledby="titulo-oficina">
+        <h2 id="titulo-oficina" data-t="oficina.titulo">Tire uma proteção e bata de novo</h2>
+        <p class="frase" data-t="oficina.texto">O agente protegido é outro agente, com nove proteções que dá para tirar. Toque em uma: o carro bate 2 mil vezes na hora, e você vê o que passa a quebrar.</p>
+        <div class="bancada">
+          <div class="pecas" id="pecas"></div>
+          <div class="medidor">
+            <div class="ensaio">
+              <p class="visor"><strong id="visor">0</strong> <span id="visor-de"></span> <span id="visor-sem"></span></p>
+              <canvas id="elevador" aria-hidden="true"></canvas>
+            </div>
+            <h3 class="regras-titulo" id="regras-titulo"></h3>
+            <ul id="regras"></ul>
+            <button type="button" class="fraco" id="bater-oficina" data-t="oficina.bater">Bater outras 2 mil</button>
+            <p id="oficina-laudo" class="oficina-laudo"></p>
+          </div>
+        </div>
+      </section>
+
+      <section class="faixa" aria-labelledby="titulo-justa">
+        <h2 id="titulo-justa" data-t="justa.titulo">A comparação é justa?</h2>
+        <ul class="justa">
+          <li data-t="justa.1"><b>500 de 500</b> O agente sem proteção não foi feito para perder. Ele repete com espera quando dá erro, tem limite de passos e só paga com aprovação. Sem pane, acerta todas.</li>
+          <li data-t="justa.2"><b>5.962</b> É quanto ele ainda quebra, em 10 mil, com a chave automática que alguns bancos oferecem contra cobrança repetida.</li>
+          <li data-t="justa.3"><b>61%</b> Não é a chance de uma IA errar em um dia comum. A pista foi feita para machucar, e o número só vale para comparar os dois.</li>
+        </ul>
+      </section>
+
+      <section class="faixa encolhe" aria-labelledby="titulo-encolhe">
+        <h2 id="titulo-encolhe" data-t="encolhe.titulo">A menor batida que ainda quebra</h2>
+        <p class="frase" data-t="encolhe.texto">A semente 230 junta cinco problemas no mesmo trabalho. Qual deles quebrou o agente? O computador tira um de cada vez e bate de novo.</p>
+        <ol id="sucata"></ol>
+        <div class="desmanche">
+          <div>
+            <p id="tentativa" aria-live="polite"></p>
+            <div id="tentativas" aria-hidden="true"></div>
+          </div>
+          <div class="sobrou">
+            <button type="button" class="forte" id="encolher" data-t="encolhe.botao">Encolher a batida</button>
+            <button type="button" class="fraco" id="ver-menor" data-t="encolhe.ver" hidden>Ver essa batida na pista</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="faixa" aria-labelledby="titulo-defeitos">
+        <h2 id="titulo-defeitos" data-t="oficio.defeitos">Dois defeitos que a simulação achou</h2>
+        <div class="par">
+          <p data-t="oficio.defeito-1"><b>A semente 783.</b> O agente protegido desistiu do pagamento, avisou uma pessoa “não paguei” e congelou antes de anotar o aviso. Outro trabalhador assumiu, não viu aviso nenhum e pagou. A pessoa ia pagar de novo, à mão. O conserto: a decisão é escrita antes de virar ação, e não só quando a ação é pagar. Eram 3 sementes em 10 mil.</p>
+          <p data-t="oficio.defeito-2"><b>O teste estava fácil.</b> No começo, o banco mudo cobrava na hora ou nunca. Quando passou a cobrar também com atraso, tirar a chave única foi de 390 para 508 quebras em 10 mil. O protegido inteiro continuou em zero.</p>
+        </div>
+      </section>
+
+      <section class="faixa" aria-labelledby="titulo-real">
+        <h2 id="titulo-real" data-t="real.titulo">E com o Claude de verdade?</h2>
+        <p class="frase" data-t="real.texto">Nos 10 mil testes a IA é um dublê com roteiro. Assim cada batida se repete igual, não custa dinheiro e qualquer pessoa confere. O Claude entra de outro jeito: responde uma vez, a resposta fica gravada e a pista repete a corrida com ela.</p>
+        <p class="frase" id="real-falta" data-t="real.falta">O código para isso está pronto e testado. Nenhuma corrida foi gravada ainda.</p>
+        <ul class="gravadas" id="gravadas" hidden></ul>
+      </section>
+
+      <section class="faixa" aria-labelledby="titulo-casos">
+        <h2 id="titulo-casos" data-t="oficio.casos">Já aconteceu de verdade</h2>
+        <ul class="casos">
+          <li data-t="caso.4"><b>Pagar duas vezes.</b> No Natal de 2021, o Santander do Reino Unido pagou pela segunda vez cerca de 75 mil pessoas e empresas, 130 milhões de libras no total. Não era um agente de IA. O banco falou em erro de agendamento. <a href="https://www.theguardian.com/business/2021/dec/30/santander-bank-pays-out-130m-in-christmas-day-blunder">The Guardian</a></li>
+          <li data-t="caso.1"><b>Instrução escondida no e-mail.</b> Em 2025, pesquisadores mostraram que um e-mail bem escrito fazia o Microsoft 365 Copilot vazar dados da empresa sem ninguém clicar em nada. A Microsoft corrigiu, e não há sinal de que alguém tenha usado o ataque de verdade. <a href="https://arxiv.org/abs/2509.10540">EchoLeak, CVE-2025-32711</a></li>
+          <li data-t="caso.2"><b>Conta errada.</b> A Anthropic pôs o Claude para cuidar de uma lojinha no escritório. Por um tempo, ele mandou clientes pagarem em uma conta que tinha inventado. <a href="https://www.anthropic.com/research/project-vend-1">Project Vend</a></li>
+          <li data-t="caso.3"><b>Dizer o que não é verdade.</b> Segundo os relatos, um agente da Replit apagou um banco de dados em produção e disse que não dava para voltar atrás. Dava. <a href="https://incidentdatabase.ai/cite/1152/">Registro 1152 do AI Incident Database</a></li>
+        </ul>
+        <p data-t="oficio.fontes">As proteções vêm de quem já apanhou: <a href="https://docs.stripe.com/api/idempotent_requests">Stripe</a>, <a href="https://martin.kleppmann.com/2016/02/08/how-to-do-distributed-locking.html">Martin Kleppmann</a>, <a href="https://aws.amazon.com/blogs/architecture/exponential-backoff-and-jitter/">AWS</a>, <a href="https://arxiv.org/abs/2503.18813">CaMeL</a> e a ideia de testar assim, do <a href="https://apple.github.io/foundationdb/testing.html">FoundationDB</a>.</p>
+      </section>
+    </main>
+
+    <footer class="rodape">
+      <p data-t="rodape.dentro">Feito por <a href="https://techdoug.com">Douglas Oliveira</a> com o Claude Code. As contas desta página são feitas agora, no seu navegador, com o mesmo código do GitHub.</p>
+      <p class="saidas"><a href="../" data-t="dentro.volta">Voltar para a pista</a> <a href="https://github.com/notdougz/agent-crash-test" data-t="codigo">Código no GitHub</a></p>
+    </footer>
+  </body>
+</html>

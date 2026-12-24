@@ -1,13 +1,11 @@
 /** A parede de pontos: um por semente, na mesma posição para os dois agentes. */
 import { diz, numero } from "./textos.ts";
-import { FIM, baterUma, type Lote } from "./trabalhador.ts";
+import { FIM, type Lote } from "./trabalhador.ts";
 import type { Idioma } from "../src/textos.ts";
 
 export const TOTAL = 10_000;
 const COLUNAS = 125;
 const LINHAS = TOTAL / COLUNAS;
-/** pontos novos por milissegundo quando a página está sendo filmada */
-const RITMO = 1.7;
 
 type Nome = "comum" | "blindado";
 
@@ -20,7 +18,6 @@ export class Muro {
   feitas = 0;
   #pintadas = 0;
   #foco = -1;
-  #resto = 0;
   #quadro = 0;
   readonly #abrir: (semente: number) => void;
 
@@ -51,17 +48,6 @@ export class Muro {
     this.#dados.blindado.set(l.blindado, l.de - 1);
     this.feitas = Math.max(this.feitas, l.de - 1 + l.comum.length);
     this.#quadro ||= requestAnimationFrame(() => ((this.#quadro = 0), this.#pintar()));
-  }
-
-  /** Na filmagem não há worker: cada quadro bate a sua parte, sempre a mesma. */
-  avancar(ms: number): void {
-    this.#resto += ms * RITMO;
-    for (; this.#resto >= 1 && this.feitas < TOTAL; this.#resto--, this.feitas++) [this.#dados.comum[this.feitas], this.#dados.blindado[this.feitas]] = baterUma(this.feitas + 1);
-    this.#pintar();
-  }
-
-  get quebraram(): Readonly<Record<Nome, number>> {
-    return this.#quebrou;
   }
 
   falar(idioma: Idioma): void {
@@ -99,7 +85,7 @@ export class Muro {
   #mover(i: number): void {
     this.#focar(i);
     const fim = (["sozinho", "pessoa", "quebrou"] as const)[this.#dados.comum[i]!];
-    document.getElementById("muro-fala")!.textContent = `${diz(this.#idioma, "semente")} ${i + 1}: ${diz(this.#idioma, `muro.${fim ?? "sozinho"}`)}`;
+    document.getElementById("muro-fala")!.textContent = diz(this.#idioma, "muro.teste", { n: i + 1, fim: diz(this.#idioma, `muro.${fim ?? "sozinho"}`) });
   }
 
   #escolher(i: number): void {
@@ -131,7 +117,7 @@ export class Muro {
     if (limpar) c.clearRect(x - 0.5, y - 0.5, k + 1, k + 1);
     const v = this.#dados[nome][i];
     if (v === 9) return;
-    c.fillStyle = v === FIM.quebrou ? "#d3281c" : v === FIM.pessoa ? "#e0a800" : "#93b59a";
+    c.fillStyle = v === FIM.quebrou ? "#d3281c" : "#93b59a";
     const t = v === FIM.quebrou ? 0.86 : 0.62;
     c.fillRect(x + (k * (1 - t)) / 2, y + (k * (1 - t)) / 2, k * t, k * t);
   }
@@ -162,9 +148,8 @@ export class Muro {
       const forte = document.createElement("strong");
       forte.textContent = numero(id, this.#quebrou[nome]);
       forte.classList.toggle("zero", !this.#quebrou[nome]);
-      const semente = this.#foco >= 0 ? `${diz(id, "semente").toLowerCase()} ${this.#foco + 1}` : diz(id, "conta.de", { n: numero(id, this.feitas) });
-      this.#contas[nome].replaceChildren(forte, ` ${semente}`);
-      this.#telas[nome].setAttribute("aria-label", diz(id, "muro.rotulo", { n: numero(id, this.feitas), nome: diz(id, `nome.${nome}`), q: numero(id, this.#quebrou[nome]) }));
+      this.#contas[nome].replaceChildren(forte);
+      this.#telas[nome].setAttribute("aria-label", diz(id, "muro.rotulo", { n: numero(id, this.feitas), nome: diz(id, `muro.${nome}`), q: numero(id, this.#quebrou[nome]) }));
     }
   }
 }

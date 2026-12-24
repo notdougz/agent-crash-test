@@ -1,0 +1,104 @@
+/* A página de quem é da área: uma ideia por seção. */
+.volta { font: 700 20px/1 var(--placa); padding: 12px 0; }
+.volta::before { content: "← "; }
+.abertura { padding-top: 26px; }
+.abertura h1 { font-size: 64px; }
+.abertura p { font-size: 21px; line-height: 1.42; max-width: 38em; margin-top: 14px; }
+.par { display: grid; grid-template-columns: 1fr 1fr; gap: 20px 48px; align-items: start; }
+.par p + p { margin-top: 12px; }
+div.par p + p { margin-top: 0; }
+b { font-weight: 600; }
+/* na B612 o parêntese parece colchete, e código não pode deixar essa dúvida */
+code { font: 400 0.9em ui-monospace, "Cascadia Mono", Menlo, Consolas, "DejaVu Sans Mono", monospace; }
+pre { margin: 6px 0 0; padding: 16px 18px; background: #202125; color: #f4f2ea; overflow-x: auto; font-size: 15px; line-height: 1.65; border-left: 9px solid var(--amarelo); }
+pre i { font-style: normal; color: #ffd84a; }
+
+/* ---------- as nove proteções ---------- */
+.oficina .frase, .encolhe .frase { margin-bottom: 22px; }
+.bancada { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: 34px; }
+.pecas { display: grid; align-self: start; grid-template-columns: repeat(3, 1fr); border-top: 2px solid var(--tinta); }
+.pecas button { display: grid; grid-template-columns: 58px 1fr; gap: 2px 11px; align-content: start; text-align: left; border: 0; border-bottom: 1px solid var(--fio); background: none; padding: 11px 8px 12px 0; min-height: 92px; }
+.pecas svg { width: 58px; height: 58px; grid-row: span 2; fill: var(--parede); stroke: var(--tinta); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; transition: transform 0.3s; overflow: visible; }
+.pecas svg .a { fill: var(--amarelo); stroke: #17171b; }
+.pecas b { font: 700 19px/1.05 var(--placa); align-self: end; }
+.pecas small { font-size: 14px; line-height: 1.22; color: var(--apagada); }
+.pecas button[aria-pressed="false"] svg { transform: translate(5px, 9px) rotate(17deg); opacity: 0.45; }
+.pecas button[aria-pressed="false"] b { text-decoration: line-through; text-decoration-thickness: 3px; text-decoration-color: var(--vermelho); }
+.ensaio { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 12px; align-items: end; }
+#elevador { width: 100%; height: 142px; }
+.visor { font: 600 17px/1.15 var(--placa); width: 7.6em; }
+.visor strong { display: block; font: 700 76px/0.95 var(--fita); letter-spacing: -0.08em; margin-left: -4px; }
+.visor strong.ruim { color: var(--vermelho); }
+#visor-sem { display: block; color: var(--apagada); }
+.regras-titulo { font: 700 19px/1.1 var(--placa); margin-top: 16px; }
+#regras { list-style: none; margin: 4px 0 16px; min-height: 104px; font-size: 16px; }
+#regras li { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; padding: 3px 0; }
+#regras li b { font-family: var(--fita); }
+#regras li i { grid-column: 1 / -1; height: 6px; background: var(--vermelho); display: block; min-width: 2px; }
+.oficina-laudo { margin-top: 12px; font-size: 16px; min-height: 48px; }
+.oficina-laudo .link { display: block; min-height: 44px; padding: 0; border: 0; background: none; color: inherit; font: inherit; font-weight: 700; text-decoration: underline 2px var(--amarelo); text-underline-offset: 3px; }
+
+/* as cinco coisas da semente 230 ficam de pé no chão. O que sai tomba, o que fica ganha o fio vermelho */
+#sucata { list-style: none; display: grid; grid-template-columns: repeat(5, 1fr); border-bottom: 7px solid var(--tinta); }
+[data-luz="apagada"] #sucata { border-color: #6a6b70; }
+#sucata li { display: grid; grid-template-rows: auto 1fr 116px; justify-items: center; text-align: center; gap: 3px; position: relative; padding: 0 6px; }
+#sucata b { font: 700 19px/1.1 var(--placa); max-width: 10em; text-wrap: balance; }
+#sucata small { font: 600 15px/1.2 Barlow, sans-serif; color: var(--apagada); min-height: 1.3em; }
+#sucata canvas { order: 3; width: 100%; height: 116px; transition: transform 0.38s cubic-bezier(0.5, 0, 0.8, 0.6), opacity 0.38s; transform-origin: 65% 100%; }
+#sucata li.testando canvas { transform: translateY(-22px); transition: transform 0.22s ease-out; }
+#sucata li.testando { background: linear-gradient(0deg, var(--amarelo), transparent 62%); }
+#sucata li.fora canvas { transform: rotate(74deg) translate(0, 6px) scale(0.82); opacity: 0.35; }
+#sucata li.fora b { color: var(--apagada); text-decoration: line-through; text-decoration-thickness: 2px; }
+#sucata li.fica::after { content: ""; position: absolute; inset: auto 0 -7px; height: 7px; background: var(--vermelho); }
+#sucata li.fica small { color: var(--vermelho); }
+.desmanche { display: grid; grid-template-columns: minmax(0, 1.4fr) auto; gap: 14px 34px; align-items: start; margin-top: 18px; }
+#tentativa { font: 600 25px/1.18 var(--placa); min-height: 2.4em; }
+#tentativas { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 10px; min-height: 17px; }
+#tentativas i { width: 17px; height: 17px; border: 2.5px solid var(--tinta); }
+#tentativas i.bateu { background: #d3281c; }
+.sobrou { display: flex; flex-wrap: wrap; gap: 10px; }
+
+
+/* ---------- os três números ---------- */
+.justa { list-style: none; display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px 40px; }
+.justa b { display: block; font: 700 56px/1 var(--placa); margin-bottom: 6px; }
+.gravadas { margin-top: 14px; padding-left: 1.2em; }
+.gravadas code { display: block; overflow-wrap: anywhere; }
+#real-falta { margin-top: 10px; color: var(--apagada); }
+.casos { list-style: none; display: grid; grid-template-columns: repeat(4, 1fr); gap: 26px; font-size: 16px; line-height: 1.42; margin-bottom: 18px; }
+
+@media (max-width: 1060px) {
+  .bancada, .par { grid-template-columns: minmax(0, 1fr); }
+  .casos { grid-template-columns: 1fr 1fr; gap: 14px 26px; }
+}
+@media (min-width: 721px) and (max-width: 1060px) { .pecas { grid-template-columns: repeat(2, 1fr); } }
+@media (max-width: 720px) {
+  .abertura { padding-top: 10px; }
+  .abertura h1 { font-size: 44px; }
+  .abertura p { font-size: 18px; }
+  .justa, .casos { grid-template-columns: minmax(0, 1fr); }
+  .justa b { font-size: 46px; }
+  pre { font-size: 12.5px; padding: 13px; }
+  .pecas { grid-template-columns: 1fr; }
+  /* a conta acompanha o dedo: gruda no pé da tela enquanto as peças estão à vista */
+  .bancada { display: block; }
+  .medidor { display: contents; }
+  .ensaio { position: sticky; bottom: 0; z-index: 3; background: var(--parede); border-top: 5px solid var(--tinta); margin-inline: -16px; padding: 7px 16px max(5px, env(safe-area-inset-bottom)); align-items: center; }
+  .visor { display: grid; grid-template-columns: auto 1fr; gap: 0 10px; align-items: center; width: auto; font-size: 16px; line-height: 1.1; }
+  .visor strong { font-size: 44px; grid-row: span 2; min-width: 2.35em; text-align: right; margin-left: 0; }
+  #visor-de { align-self: end; }
+  #visor-sem { align-self: start; }
+  #elevador { height: 74px; }
+  .pecas button { min-height: 80px; }
+  #regras { min-height: 0; }
+  .desmanche { grid-template-columns: minmax(0, 1fr); }
+  #sucata { grid-template-columns: 1fr; border: 0; }
+  #sucata li { grid-template: "d n" auto "d s" auto / 74px 1fr; justify-items: start; text-align: left; gap: 0 12px; border-bottom: 2px solid var(--fio); min-height: 68px; align-content: center; }
+  #sucata canvas { grid-area: d; height: 62px; }
+  #sucata b { grid-area: n; max-width: none; align-self: end; }
+  #sucata small { grid-area: s; }
+  #sucata li.testando canvas { transform: translateY(-6px); }
+  #sucata li.testando { background: linear-gradient(90deg, color-mix(in srgb, var(--amarelo) 60%, transparent), transparent); }
+  #sucata li.fica::after { height: 5px; bottom: -3px; }
+}
+.inteiro { white-space: nowrap; }

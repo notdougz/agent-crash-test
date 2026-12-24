@@ -45,6 +45,8 @@ export interface Roteiro {
   duracao: number;
   marcos: Marco[];
   choques: Choque[];
+  /** o carro que não sabe que já pagou dá ré e bate no banco outra vez */
+  pancadas: { tela: number; corpo: 0 | 1 }[];
   corpos: { entra: number; quadros: Quadro[]; espera: boolean }[];
   pagos: Pago[];
   /** o carro preso nos rolos: rodou, rodou e não saiu do lugar */
@@ -63,8 +65,6 @@ export interface Roteiro {
 /** Milissegundos de tela para atravessar a pista inteira. */
 const PISTA = 3500;
 const FOLGA = 0.075;
-/** O filme começa a esta distância da primeira batida. O que ficou para trás já aconteceu, e as estações estão acesas. */
-const EMBALO = 0.27;
 /** O comprimento do carro, na mesma régua. */
 const CARRO = 0.235;
 
@@ -103,21 +103,12 @@ function qualObstaculo(c: Cena, instrucao: boolean): Obstaculo | undefined {
 
 const PARADA: Record<string, number> = { "aprovacao.pediu": 0.45, "dinheiro.saiu": 0.75, "dinheiro.saiu-de-novo": 0.75 };
 
-/** De onde o carro sai para bater logo. Sem batida nenhuma, sai do começo. */
-export function partidaDe(corrida: Corrida): number | undefined {
-  const { choques, rolo } = encenar(corrida, 0);
-  const primeiro = choques[0];
-  const x = rolo?.x ?? (primeiro && primeiro.x + (primeiro.corpo === 1 ? CARRO : 0));
-  return x === undefined ? undefined : Math.max(0, x - EMBALO);
-}
-
-export const montar = (corrida: Corrida, partida = partidaDe(corrida) ?? 0): Roteiro => encenar(corrida, partida);
-
-function encenar(corrida: Corrida, partida: number): Roteiro {
+/** `partida` é de onde o carro sai. O que ficou para trás dela já aconteceu. */
+export function montar(corrida: Corrida, partida = 0): Roteiro {
   const { fita, plano } = corrida;
   const grave = corrida.fim === "quebrou";
   const instrucao = plano.falhas.some((f) => f.tipo === "instrucao");
-  const r: Roteiro = { duracao: 0, marcos: [], choques: [], corpos: [{ entra: 0, quadros: [{ tela: 0, x: partida, como: "anda" }], espera: false }], pagos: [], avisos: [], leituras: [], gravacoes: [], quebras: [] };
+  const r: Roteiro = { duracao: 0, marcos: [], choques: [], pancadas: [], corpos: [{ entra: 0, quadros: [{ tela: 0, x: partida, como: "anda" }], espera: false }], pagos: [], avisos: [], leituras: [], gravacoes: [], quebras: [] };
 
   const voltas = acharVoltas(fita);
   // quando ninguém segura, o contador mostra todas as chamadas do modelo, que é o que vai para a conta
@@ -146,6 +137,9 @@ function encenar(corrida: Corrida, partida: number): Roteiro {
     tela += jaBateu ? falta * 2600 : falta * PISTA;
     andar(corpo, Math.max(para, x[corpo]), tela);
   };
+
+  /** encostado no banco que não respondeu */
+  const noBanco = (corpo: 0 | 1) => r.choques.some((k) => k.obstaculo === "banco-mudo" && k.corpo === corpo && Math.abs(k.x - x[corpo]) < 0.001);
 
   for (let i = 0; i < fita.length; i++) {
     const c = fita[i]!;
@@ -205,9 +199,11 @@ function encenar(corrida: Corrida, partida: number): Roteiro {
     const obstaculo = qualObstaculo(c, instrucao);
     // o aviso repetido da mesma trava não é outra parede
     if (obstaculo && !(usados.has(obstaculo) && (obstaculo === "instrucao" || obstaculo === "json-quebrado" || obstaculo === "inventa"))) {
+      // o banco continua mudo e no mesmo lugar: é a mesma parede
+      const mesma = noBanco(corpo);
       usados.add(obstaculo);
       const vez = r.choques.length + 1;
-      const lento = vez === 1 ? 1350 : vez === 2 ? 800 : 380;
+      const lento = vez === 1 ? 1350 : mesma ? 250 : vez === 2 ? 800 : 380;
       if (obstaculo === "clique-duplo" || obstaculo === "entrega-dupla") {
         // o obstáculo é outro carro, que entra por trás
         const outro = 1 as const;
@@ -223,13 +219,13 @@ function encenar(corrida: Corrida, partida: number): Roteiro {
         } else {
           // no blindado o segundo carro para sozinho: alguém já está com o trabalho
           tela += 900;
-          andar(outro, Math.max(0.1, x[0] - 0.42), tela);
+          andar(outro, Math.max(0.05, x[0] - CARRO - 0.1), tela);
           r.corpos[1].espera = true;
         }
         jaBateu = true;
         continue;
       }
-      const onde = Math.min(0.97, Math.max(x[corpo], PARADA[c.texto] ?? c.onde) + FOLGA);
+      const onde = mesma && obstaculo === "banco-mudo" ? x[corpo] : Math.min(0.97, Math.max(x[corpo], PARADA[c.texto] ?? c.onde) + FOLGA);
       if (vez === 1 || onde > x[corpo] + 0.01) chegar(corpo, onde);
       r.marcos.push({ tela, cena: { ...c, texto: NA_HORA[c.texto]?.[obstaculo] ?? c.texto } });
       r.choques.push({ tela, lento, vez, obstaculo, x: x[corpo], corpo, grave, ...(c.dados ? { dados: c.dados } : {}) });
@@ -266,7 +262,12 @@ function encenar(corrida: Corrida, partida: number): Roteiro {
     const para = PARADA[c.texto] ?? c.onde;
     if (c.tipo === "dinheiro") {
       if (para > x[corpo]) chegar(corpo, para);
-      else if (jaBateu) tela += 120;
+      else if (grave && noBanco(corpo)) {
+        const parede = x[corpo];
+        andar(corpo, parede - 0.07, (tela += 420));
+        andar(corpo, parede, (tela += 260));
+        r.pancadas.push({ tela, corpo });
+      } else if (jaBateu) tela += 120;
       pagas++;
       r.pagos.push({ tela, valor: Number(c.dados?.["valor"] ?? 0), conta: String(c.dados?.["conta"] ?? ""), vez: pagas, ...julgarPago(corrida, pagas) });
     } else if (c.tipo === "aviso" && r.corpos[corpo]) {
@@ -283,7 +284,8 @@ function encenar(corrida: Corrida, partida: number): Roteiro {
       continue;
     }
     r.marcos.push({ tela, cena: c });
-    tela += jaBateu ? (DEPOIS[c.tipo] ?? 400) : c.tipo === "dinheiro" ? 420 : 0;
+    if (c.tipo === "dinheiro" && grave && pagas === corrida.pagamentos.length && pagas > 1) tela += 2200; // o último é o que a pessoa precisa ver
+    else tela += jaBateu ? (c.tipo === "dinheiro" && noBanco(corpo) ? 350 : (DEPOIS[c.tipo] ?? 400)) : c.tipo === "dinheiro" ? 420 : 0;
   }
   r.duracao = tela + 700;
   r.marcos.sort((a, b) => a.tela - b.tela);
@@ -335,7 +337,7 @@ function apressar(r: Roteiro): void {
     c.lento = t(c.tela + c.lento) - t(c.tela);
     c.tela = t(c.tela);
   }
-  for (const m of [...r.marcos, ...r.pagos]) m.tela = t(m.tela);
+  for (const m of [...r.marcos, ...r.pagos, ...r.pancadas]) m.tela = t(m.tela);
   for (const c of r.corpos) {
     if (!c) continue;
     c.entra = t(c.entra);

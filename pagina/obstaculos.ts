@@ -75,38 +75,42 @@ function bloco(c: Ctx, altura = 74): void {
   zebra(c, 0, -13, LARGURA, 13);
 }
 
-function banco(c: Ctx, fechado: boolean): void {
+function banco(c: Ctx, fechado: boolean, nome: string): void {
   caixa(c, -1, -8, 66, 8, "#d8d3c4");
   caixa(c, 3, -46, 58, 38, "#f4efe1");
   for (const x of [6, 22, 38, 50]) caixa(c, x, -45, 8, 37, "#fffdf6", 1.6);
   if (fechado) {
     for (let y = -44; y < -9; y += 5) caixa(c, 14, y, 36, 5, "#8d8f94", 1);
   } else caixa(c, 30.5, -34, 7, 26, "#5d4a36", 1.4);
-  forma(c, [[-2, -46], [32, -68], [66, -46]], "#e6e0cf");
-  c.font = "700 13px 'Barlow Condensed'";
+  forma(c, [[-2, -61], [32, -77], [66, -61]], "#e6e0cf");
+  caixa(c, -2, -61, 68, 16, "#fffdf6");
+  c.font = "700 15px 'Barlow Condensed'";
   c.textAlign = "center";
   c.textBaseline = "middle";
   c.fillStyle = TRACO;
-  c.fillText("R$", 32, -53);
+  c.fillText(nome.toUpperCase(), 32, -52.4);
 }
 
-function balaoMudo(c: Ctx, x: number, y: number): void {
+/** O sinal de internet do banco: verde enquanto funciona, cinza e riscado quando cai. */
+function sinal(c: Ctx, x: number, y: number, caiu: number, t: number): void {
+  const fora = caiu > 0.5;
   c.beginPath();
-  c.ellipse(x, y, 19, 12, 0, 0, 7);
-  c.fillStyle = "#fff";
+  c.arc(x, y, 3.4, 0, 7);
+  c.fillStyle = fora ? "#77777a" : "#1c8a3e";
   c.fill();
-  c.lineWidth = 2;
-  c.strokeStyle = TRACO;
-  c.stroke();
-  forma(c, [[x - 8, y + 10], [x - 15, y + 19], [x - 1, y + 11.5]], "#fff", 0);
-  linha(c, [[x - 8, y + 10.6], [x - 15, y + 19], [x - 1, y + 12]], TRACO, 2);
-  c.fillStyle = TRACO;
-  for (const d of [-8, 0, 8]) {
+  for (let i = 1; i <= 3; i++) {
     c.beginPath();
-    c.arc(x + d, y, 2.1, 0, 7);
-    c.fill();
+    c.arc(x, y, i * 7, -Math.PI * 0.77, -Math.PI * 0.23);
+    c.globalAlpha = fora ? 1 : 0.45 + 0.55 * Math.max(0, Math.sin(t * 7 - i));
+    c.lineWidth = 4;
+    c.strokeStyle = fora ? "#77777a" : "#1c8a3e";
+    c.stroke();
   }
-  linha(c, [[x - 15, y + 12], [x + 15, y - 12]], VERMELHO, 4);
+  c.globalAlpha = 1;
+  if (!caiu) return;
+  const n = Math.min(1, caiu);
+  linha(c, [[x - 17, y + 3], [x - 17 + 34 * n, y + 3 - 28 * n]], "#fff", 9);
+  linha(c, [[x - 17, y + 3], [x - 17 + 34 * n, y + 3 - 28 * n]], VERMELHO, 5);
 }
 
 function seta(c: Ctx, x: number, y: number, tamanho = 1): void {
@@ -123,9 +127,11 @@ export interface Pose {
   /** 0 antes da batida, 1 depois */
   bateu: number;
   dados?: Record<string, unknown> | undefined;
+  /** o letreiro da fachada */
+  banco?: string;
 }
 
-export function desenharObstaculo(c: Ctx, tipo: Obstaculo | "modelo", { t, bateu, dados }: Pose): void {
+export function desenharObstaculo(c: Ctx, tipo: Obstaculo | "modelo", { t, bateu, dados, banco: letreiro = "Banco" }: Pose): void {
   c.lineJoin = "round";
   c.lineCap = "round";
   switch (tipo) {
@@ -141,11 +147,11 @@ export function desenharObstaculo(c: Ctx, tipo: Obstaculo | "modelo", { t, bateu
       return;
     }
     case "banco-mudo":
-      banco(c, false);
-      balaoMudo(c, 47, -79);
+      sinal(c, 32, -81, bateu, t);
+      banco(c, false, letreiro);
       return;
     case "banco-fora":
-      banco(c, true);
+      banco(c, true, letreiro);
       return;
     case "clique-duplo": {
       caixa(c, 2, -26, 58, 26, AMARELO);

@@ -1,7 +1,7 @@
-/** Uma pista do laboratório: a câmera, a parede, o carro, o obstáculo e o que voa. */
+/** A pista do laboratório: a câmera, a parede, o carro, o obstáculo e o que voa. Uma só, para os dois carros. */
 import { criarSorteio, type Sorteio } from "../src/sorteio.ts";
 import type { Corrida } from "../src/simulador.ts";
-import { Boneco, PINTURAS, alvoReto, desenharCarro, desenharRoda } from "./carro.ts";
+import { Boneco, PINTURAS, desenharCarro, desenharRoda } from "./carro.ts";
 import { BLINDADO, COMPRIMENTO, COMUM, Lata } from "./lata.ts";
 import { LARGURA, desenharObstaculo, voltaRedonda } from "./obstaculos.ts";
 import type { Choque, Roteiro } from "./roteiro.ts";
@@ -11,12 +11,18 @@ const INICIO = 172;
 const PERCURSO = 660;
 const MUNDO = 900;
 /** quanto do mundo cabe na altura: o maior obstáculo mais o chão */
-const ALTURA = 148;
-const PASSO = 8;
+const ALTURA = 158;
+/** quanto cabe na largura: o carro inteiro e o obstáculo na frente dele */
+const VISTA = 238;
+/** com dois carros na pista a câmera se afasta */
+const VISTA_DUPLA = 392;
+/** o carro protegido para antes de encostar */
+const FRESTA = 12;
+const CHAO = 27;
+/** miúdo, para a câmera lenta continuar lisa */
+const PASSO = 4;
 const mundo = (x: number) => INICIO + x * PERCURSO;
 const suave = (n: number) => n * n * (3 - 2 * n);
-/** depois do fim a fita acabou, mas a fumaça ainda precisa se desfazer */
-export const SOBRA = 2700;
 const entre = (n: number, a = 0, b = 1) => Math.min(b, Math.max(a, n));
 
 interface Solta {
@@ -45,6 +51,8 @@ class Corpo {
   inclina = 0;
   semRoda = false;
   semCapo = false;
+  /** o nariz que mergulha na freada */
+  mergulho = 0;
 
   constructor(resiste: boolean, semente: number, x: number) {
     this.lata = new Lata(resiste ? BLINDADO : COMUM, semente);
@@ -53,18 +61,29 @@ class Corpo {
   }
 }
 
+/** Quem fala no balão, em que hora da fita e o quê. */
+export type Fala = "ja-pagou" | "ja" | "posso" | "nao" | "nao-existe" | "ajuda" | "anotado";
 export interface Textos {
-  nome: string;
-  semente: string;
-  quadros: string;
-  estacoes: readonly string[];
+  /** o que está escrito na porta do carro e na fachada do banco */
+  ia: string;
+  banco: string;
+  falas: Record<Fala, string>;
   escuro: boolean;
 }
+const FALAS: Record<string, Fala> = {
+  "trava.aprovacao-venceu": "posso",
+  "trava.isolamento": "nao",
+  "trava.nao-existe": "nao-existe",
+  "pessoa.nao-pago": "ajuda",
+  "pessoa.pago": "ajuda",
+  "pessoa.incerto": "ajuda",
+  "retomada.diario": "anotado",
+};
 
 export class Pista {
   readonly #tela: HTMLCanvasElement;
   readonly #ctx: CanvasRenderingContext2D;
-  readonly #blindado: boolean;
+  #blindado = false;
   textos: Textos;
   #largura = 0;
   #alto = 0;
@@ -78,40 +97,73 @@ export class Pista {
   #t = 0;
   #resto = 0;
   #zoom = 1;
+  #vista = VISTA;
   #cam = 0;
+  /** até onde a câmera já foi: uma ré curta não a leva junto */
+  #foco = 0;
+  /** o que sobrou do carro anterior, subindo no guincho */
+  #saindo: { corpos: Corpo[]; t: number } | undefined;
+  /** com o carimbo na tela, a pergunta já foi respondida: uma coisa de cada vez */
+  carimbada = false;
+  /** se o obstáculo ainda estava de pé quando o carro destruído saiu, ele não some e volta */
+  #dePe = false;
+  #jaDePe = false;
+  /** quando não é indefinido, a cena é o quadro final com os dois carros lado a lado */
+  #podio: readonly [Corpo, Corpo] | undefined;
   #tremor = 0;
   #voltas = 0;
   #fundo: HTMLCanvasElement | undefined;
   #fundoDe = "";
 
-  constructor(tela: HTMLCanvasElement, blindado: boolean, textos: Textos) {
+  constructor(tela: HTMLCanvasElement, textos: Textos) {
     this.#tela = tela;
     this.#ctx = tela.getContext("2d")!;
-    this.#blindado = blindado;
     this.textos = textos;
   }
 
   get t(): number {
     return this.#t;
   }
-  get parada(): boolean {
-    return this.#t >= (this.#roteiro?.duracao ?? 0) + SOBRA;
-  }
-
-  carregar(corrida: Corrida, roteiro: Roteiro, semCaixa = false): void {
-    this.#semCaixa = semCaixa;
+  /** `troca`: o guincho leva o que está na pista e o outro carro entra, com a câmera esperando por ele. */
+  carregar(corrida: Corrida, roteiro: Roteiro, o: { semCaixa?: boolean; troca?: boolean } = {}): void {
+    this.#semCaixa = !!o.semCaixa;
+    this.#jaDePe = !!o.troca && this.#dePe;
+    this.#dePe = false;
+    this.#saindo = o.troca && this.#corpos.length ? { corpos: this.#corpos, t: 0 } : undefined;
+    this.#podio = undefined;
     this.#roteiro = roteiro;
     this.#semente = corrida.semente;
     this.#sorte = criarSorteio(corrida.semente, "cena");
-    // sem uma peça que fazia falta, a gaiola do blindado cede como a do outro
+    this.#blindado = corrida.agente === "blindado";
+    // sem uma peça que fazia falta, a gaiola do protegido cede como a do outro
     this.#resiste = this.#blindado && corrida.fim !== "quebrou";
     this.#corpos = [new Corpo(this.#resiste, corrida.semente, 0)];
+    this.#t = this.#resto = this.#tremor = this.#voltas = 0;
+    if (this.#saindo) {
+      for (const s of this.#soltas) s.vida = Math.min(s.vida, 500);
+      this.#foco = roteiro.rolo?.x ?? roteiro.choques[0]?.x ?? 0;
+      return;
+    }
     this.#soltas = [];
-    this.#t = this.#resto = 0;
     this.#zoom = 1;
-    this.#cam = 0;
-    this.#tremor = 0;
-    this.#voltas = 0;
+    this.#vista = VISTA;
+    this.#foco = 0;
+    this.#cam = this.#enquadrar().centro;
+  }
+
+  /** O quadro final não depende da pane da vez: um carro destruído e um inteiro. */
+  finalizar(): void {
+    if (this.#podio) return;
+    const ruim = new Corpo(false, 457, 0);
+    ruim.semCapo = ruim.semRoda = true;
+    ruim.estrago = 1;
+    ruim.boneco.solto = 1;
+    for (let t = 0; t < 1600; t += 8) {
+      ruim.amasso = 74 * (1 - (1 - entre(t / 700)) ** 2.2);
+      ruim.lata.passo(8, COMPRIMENTO - ruim.amasso);
+      ruim.boneco.passo(8, 0);
+    }
+    this.#podio = [ruim, new Corpo(true, 457, 0)];
   }
 
   medir(): void {
@@ -137,7 +189,7 @@ export class Pista {
 
   #tique(): void {
     const r = this.#roteiro;
-    if (!r || this.parada) return;
+    if (!r) return;
     this.#t += PASSO;
     const t = this.#t;
     const lenta = r.choques.find((c) => t >= c.tela && t < c.tela + c.lento);
@@ -148,7 +200,13 @@ export class Pista {
 
     for (const [i, corpo] of this.#corpos.entries()) this.#mover(corpo, i as 0 | 1, passo);
     for (const c of r.choques) this.#bater(c, passo);
+    for (const p of r.pancadas) if (t >= p.tela && t < p.tela + PASSO) this.#pancada(this.#corpos[p.corpo]);
     this.#rolar(passo);
+    if (this.#saindo) {
+      this.#saindo.t += PASSO;
+      for (const c of this.#saindo.corpos) c.altura = 330 * entre((this.#saindo.t - 220) / 1100) ** 2;
+      if (this.#saindo.t > 1320) this.#saindo = undefined;
+    }
 
     for (const s of this.#soltas) {
       const q = passo / 16;
@@ -174,11 +232,29 @@ export class Pista {
     this.#soltas = this.#soltas.filter((s) => s.vida > 0);
 
     // a câmera chega perto na batida e volta
-    this.#zoom += ((lenta && lenta.vez < 3 && lenta.obstaculo !== "loop" ? this.#aproxima() : 1) - this.#zoom) * (lenta ? 0.05 : 0.02);
-    const alvo = lenta ? mundo(lenta.x) - 10 : mundo(this.#corpos[0]!.x) - 60;
-    this.#cam += (alvo - this.#cam) * (this.#t < 60 ? 1 : 0.09);
-    this.#tremor *= 0.93;
+    const q = PASSO / 8;
+    const { centro, vista } = this.#enquadrar();
+    this.#zoom += ((lenta && lenta.vez === 1 && lenta.grave ? this.#aproxima() : 1) - this.#zoom) * (lenta ? 0.05 : 0.02) * q;
+    this.#vista += (vista - this.#vista) * 0.035 * q;
+    this.#cam += (centro - this.#cam) * (this.#saindo ? 0.03 : 0.07) * q;
+    this.#tremor *= 0.93 ** q;
   }
+
+  /** Onde a câmera olha: o carro da frente e o que está na frente dele, ou os dois carros. */
+  #enquadrar(): { centro: number; vista: number } {
+    const [a, b] = this.#corpos;
+    const x = a?.x ?? 0;
+    // chegando perto, a câmera já mostra o que está na frente
+    const perto = this.#roteiro?.choques[0]?.x ?? 0;
+    if (perto - x < 0.17 && perto > this.#foco) this.#foco = perto;
+    if (x > this.#foco || (x < this.#foco - 0.12 && !this.#saindo && !this.#voltando(x))) this.#foco = x;
+    if (b && this.#t > this.#roteiro!.corpos[1]!.entra && Math.abs(x - b.x) < 0.46) return { centro: (mundo(x) + mundo(b.x) - COMPRIMENTO) / 2 + 12, vista: VISTA_DUPLA };
+    // na tela larga o obstáculo fica perto do meio, longe da conta que está no canto
+    const recua = 32 * entre((330 - this.#largura / this.#base()) / 80);
+    return { centro: mundo(this.#foco) - recua, vista: VISTA };
+  }
+  /** O segundo carro vem do começo da pista, e a câmera espera por ele onde a pane vai acontecer. */
+  #voltando = (x: number): boolean => this.#blindado && x < (this.#roteiro?.rolo?.x ?? this.#roteiro?.choques[0]?.x ?? 0) - 0.01;
 
   #mover(corpo: Corpo, i: 0 | 1, passo: number): void {
     const quadros = this.#roteiro!.corpos[i]!.quadros;
@@ -209,11 +285,12 @@ export class Pista {
     if (corpo.altura > 0 && b.como !== "guincho") corpo.altura = 0;
     const andou = (corpo.x - antes) * PERCURSO;
     corpo.giro += corpo.altura > 1 ? 0 : andou / 13;
-    if (b.como !== "guincho") corpo.inclina += ((corpo.estrago > 0.6 ? (corpo.semRoda ? 0.045 : 0.02) + (andou > 0.3 ? Math.sin(t / 38) * 0.008 : 0) : 0) - corpo.inclina) * 0.08;
+    corpo.mergulho *= 0.985;
+    if (b.como !== "guincho") corpo.inclina += ((corpo.estrago > 0.6 ? (corpo.semRoda ? 0.045 : 0.02) + (andou > 0.3 ? Math.sin(t / 38) * 0.008 : 0) : corpo.mergulho) - corpo.inclina) * 0.05;
 
     corpo.lata.passo(passo, COMPRIMENTO - corpo.amasso, corpo.amassoTras, 0);
     corpo.boneco.passo(passo, 0);
-    if (corpo.estrago > 0.6 && t % 120 < PASSO && t < this.#roteiro!.duracao) {
+    if (corpo.estrago > 0.6 && t % 120 < PASSO) {
       const s = this.#sorte;
       this.#soltar("fumaca", mundo(corpo.x) - 30 - corpo.amasso * 0.4 + s.numero() * 16, 40, (s.numero() - 0.62) * 0.7, 0.5 + s.numero() * 0.35, 4 + s.numero() * 5, 2200 + s.numero() * 500);
     }
@@ -223,8 +300,16 @@ export class Pista {
     const t = this.#t - c.tela;
     if (t < 0 || t > c.lento) return;
     const corpo = this.#corpos[c.corpo];
-    if (!corpo) return;
-    const forca = c.grave ? (c.vez === 1 ? 1 : 0.35) : c.vez === 1 ? 0.5 : 0.12;
+    // a segunda pancada no mesmo banco já foi dada em #pancada
+    if (!corpo || (c.vez > 1 && this.#roteiro!.pancadas.length)) return;
+    if (!c.grave) {
+      // quem tem proteção freia antes: o nariz mergulha, o pneu levanta poeira e a lataria fica inteira
+      if (t >= PASSO) return;
+      corpo.mergulho = c.vez === 1 ? 0.026 : 0.012;
+      for (let i = 0; i < 8; i++) this.#soltar("poeira", mundo(c.x) - 34 - this.#sorte.numero() * 90, 1 + this.#sorte.numero() * 4, 0.5 + this.#sorte.numero() * 1.6, this.#sorte.numero() * 0.4, 3 + this.#sorte.numero() * 4, 900);
+      return;
+    }
+    const forca = c.vez === 1 ? 1 : 0.35;
     const n = entre(t / (c.lento * 0.55));
     const quanto = 1 - (1 - n) ** 2.2;
     const porTras = c.obstaculo === "clique-duplo" || c.obstaculo === "entrega-dupla";
@@ -239,9 +324,8 @@ export class Pista {
     const freada = n < 1 ? (1 - n) * 2.1 * Math.min(1, forca + 0.25) : 0;
     for (const alvo of porTras ? [corpo, this.#corpos[0]!] : [corpo]) {
       alvo.boneco.passo(passo, freada);
-      if (this.#resiste) alvo.boneco.bolsa = Math.min(1, alvo.boneco.bolsa + 0.05);
-      else if (c.grave) alvo.boneco.solto = Math.max(alvo.boneco.solto, suave(n));
-      alvo.estrago = Math.max(alvo.estrago, c.grave ? n : Math.min(0.5, n * 0.5));
+      alvo.boneco.solto = Math.max(alvo.boneco.solto, suave(n));
+      alvo.estrago = Math.max(alvo.estrago, n);
     }
     if (t < PASSO) {
       this.#tremor = 5 * forca;
@@ -251,14 +335,23 @@ export class Pista {
       for (let i = 0; i < muitas; i++) this.#soltar(i % 3 ? "vidro" : "chapa", ponta - s.numero() * 46, 16 + s.numero() * 40, (s.numero() - 0.62) * 9 * (0.5 + forca), 1.5 + s.numero() * 7 * (0.5 + forca * 0.6), 2 + s.numero() * 4.5, 9000);
       for (let i = 0; i < 9; i++) this.#soltar("poeira", ponta - s.numero() * 40, 1 + s.numero() * 6, (s.numero() - 0.7) * 5, s.numero() * 0.5, 3 + s.numero() * 5, 1300);
     }
-    if (c.grave && c.vez === 1 && n > 0.3 && !corpo.semCapo) {
+    if (c.vez === 1 && n > 0.3 && !corpo.semCapo) {
       corpo.semCapo = true;
       this.#soltar("capo", mundo(c.x) - 40, 48, -3.4, 8.2, 34, 60000);
     }
-    if (c.grave && c.vez === 1 && n > 0.45 && !corpo.semRoda) {
+    if (c.vez === 1 && n > 0.45 && !corpo.semRoda) {
       corpo.semRoda = true;
       this.#soltar("roda", mundo(c.x) - 34, 16, -5.6, 5.2, 13, 60000);
     }
+  }
+
+  /** Bate no banco de novo: mais um pagamento, mais um amassado. */
+  #pancada(corpo: Corpo | undefined): void {
+    if (!corpo) return;
+    corpo.amasso = Math.min(78, corpo.amasso + 6);
+    this.#tremor = 4;
+    const s = this.#sorte;
+    for (let i = 0; i < 16; i++) this.#soltar(i % 3 ? "vidro" : "chapa", mundo(corpo.x) - 4 - s.numero() * 30, 18 + s.numero() * 34, (s.numero() - 0.66) * 8, 2 + s.numero() * 6, 2 + s.numero() * 4, 9000);
   }
 
   #rolar(passo: number): void {
@@ -282,125 +375,152 @@ export class Pista {
   // ---------- o que se vê ----------
 
   desenhar(): void {
-    const r = this.#roteiro;
     const c = this.#ctx;
     const L = this.#largura;
     const A = this.#alto;
-    if (!r || !L) return;
+    if (!L) return;
     const dpr = this.#tela.width / L;
-    const escala = this.#base() * this.#zoom;
-    const chao = A - 27 * escala;
-    const visivel = L / escala;
-    const cheia = L / (escala / this.#zoom) >= MUNDO - 2;
-    const centro = cheia ? MUNDO / 2 + (this.#cam - MUNDO / 2) * entre((this.#zoom - 1) / 0.32) : this.#cam;
-    const esquerda = entre(centro - visivel / 2, 0, Math.max(0, MUNDO - visivel));
-    const treme = this.#tremor * Math.sin(this.#t * 0.9);
-
     c.setTransform(dpr, 0, 0, dpr, 0, 0);
+    if (this.#podio) return this.#desenharPodio(c, L, A, this.#podio);
+    const r = this.#roteiro;
+    if (!r) return;
+    const escala = this.#base(this.#vista) * this.#zoom;
+    const chao = A - CHAO * escala;
+    const visivel = L / escala;
+    const esquerda = entre(this.#cam - visivel / 2, 0, Math.max(0, MUNDO - visivel));
+    const treme = this.#tremor * Math.sin(this.#t * 0.9);
     const ox = -esquerda * escala;
-    this.#pintarFundo(c, L, A, chao, escala, ox);
-    this.#pintarEstacoes(c, escala, ox, chao, r);
+    this.#pintarFundo(c, L, A, chao, escala, ox, mundo(this.#corpos[0]?.x ?? 0));
 
     c.save();
     c.translate(ox + treme, chao + treme * 0.5);
     c.scale(escala, escala);
-    const e = this.textos.escuro;
 
-    // obstáculos: sobem do chão e descem de novo depois da batida
-    for (const k of r.choques) {
-      if (k.obstaculo === "clique-duplo" || k.obstaculo === "entrega-dupla") continue;
-      const t = this.#t - k.tela;
-      const sobe = k.obstaculo === "loop" ? 1 : k.vez === 1 ? 1 : suave(entre((t + 420) / 260));
-      const desce = k.obstaculo === "loop" ? 0 : suave(entre((t - k.lento - 60) / 420));
-      const h = 118 * (1 - sobe * (1 - desce));
-      if (h > 117) continue;
-      c.save();
-      c.beginPath();
-      c.rect(mundo(k.x) - 40, -240, 180, 242);
-      c.clip();
-      // o que leva a pancada também sente
-      const recuo = t > 0 ? 5 * Math.exp(-t / 260) * Math.cos(t / 55) : 0;
-      c.translate(mundo(k.x) - (k.obstaculo === "loop" ? 118 : 0) + recuo, h);
-      if (k.obstaculo !== "loop") desenharObstaculo(c, k.obstaculo, { t: this.#t / 1000, bateu: entre(t / 500), dados: k.dados });
-      c.restore();
-    }
+    for (const [i, k] of r.choques.entries()) if (!r.choques.slice(0, i).some((q) => q.obstaculo === k.obstaculo && Math.abs(q.x - k.x) < 0.01)) this.#levantar(c, r, k);
     if (r.rolo) this.#desenharRolo(c, r.rolo.x, r.rolo);
 
+    if (this.#saindo) for (const corpo of this.#saindo.corpos) this.#desenharCorpo(c, corpo, false, A / escala, 0);
     for (const [i, corpo] of this.#corpos.entries()) {
       const ultima = r.gravacoes.findLast((g) => this.#t >= g);
       const leitura = r.leituras.findLast((g) => this.#t >= g);
-      const brilho = Math.max(ultima === undefined ? 0 : 1 - (this.#t - ultima) / 450, leitura === undefined ? 0 : 1 - (this.#t - leitura) / 900);
-      c.save();
-      // a frente encosta no obstáculo; o que amassou, a traseira andou
-      c.translate(mundo(corpo.x) - (COMPRIMENTO - corpo.amasso) * 1, -corpo.altura);
-      if (corpo.altura > 0.5) this.#desenharGuincho(c, corpo, A / escala);
-      c.rotate(corpo.inclina);
-      desenharCarro(c, corpo.lata, corpo.boneco, {
-        pintura: PINTURAS[this.#blindado ? "blindado" : "comum"],
-        estrago: corpo.estrago,
-        giroDaRoda: corpo.giro,
-        semRoda: corpo.semRoda,
-        semCapo: corpo.semCapo,
-        aceso: corpo.estrago < 0.1,
-        gravando: Math.max(0, brilho) * 5,
-        escuro: e,
-        semCaixa: this.#semCaixa,
-      });
-      if (brilho > 0 && this.#blindado && i === (r.corpos[1]?.espera && this.#t > r.corpos[1].entra + 1200 && leitura ? 1 : 0)) {
-        c.beginPath();
-        c.arc(16, -31, 8 + (1 - brilho) * 26, 0, 7);
-        c.lineWidth = 3 * brilho;
-        c.strokeStyle = "#f07a1c";
-        c.stroke();
-      }
-      c.restore();
-      if (i === 1 && r.corpos[1]?.espera) this.#desenharCancela(c, mundo(corpo.x) + 10, entre((this.#t - r.corpos[1].entra - 300) / 350));
+      const brilho = this.#blindado ? Math.max(ultima === undefined ? 0 : 1 - (this.#t - ultima) / 450, leitura === undefined ? 0 : 1 - (this.#t - leitura) / 900, 0) : 0;
+      this.#desenharCorpo(c, corpo, this.#blindado, A / escala, brilho);
+      if (i === 1 && r.corpos[1]?.espera) this.#desenharCancela(c, mundo(corpo.x) + 8, entre((this.#t - r.corpos[1].entra - 300) / 350));
     }
 
     for (const s of this.#soltas) this.#desenharSolta(c, s);
-    if (r.rolo && this.#t > r.rolo.de && (this.#t < r.rolo.ate + 700 || this.#corpos[0]!.x < r.rolo.x + 0.01)) this.#desenharVoltas(c, mundo(r.rolo.x) - 75);
+    if (r.rolo && !this.carimbada && this.#t > r.rolo.de && (this.#t < r.rolo.ate + 700 || this.#corpos[0]!.x < r.rolo.x + 0.01)) this.#desenharVoltas(c, mundo(r.rolo.x) - 75);
     this.#desenharNotas(c, r);
+    this.#conversar(c, r);
     c.restore();
-
-    this.#desenharCamera(c, L, A, r);
   }
 
-  #base(): number {
-    return Math.max(this.#alto / ALTURA, this.#largura >= 560 ? this.#largura / MUNDO : 0);
+  #base(vista = VISTA): number {
+    return Math.min(this.#alto / ALTURA, this.#largura / vista);
   }
 
-  /** Quanto a câmera chega perto na batida, sem cortar o obstáculo em tela baixa. */
+  /** Quanto a câmera chega perto na batida. No celular o carro já ocupa a tela. */
   #aproxima(): number {
-    return entre(this.#alto / (this.#base() * 124), 1, this.#largura < 560 ? 1.12 : 1.32);
+    return this.#largura / this.#base() < VISTA * 1.3 ? 1 : 1.12;
   }
 
-  #pintarFundo(c: CanvasRenderingContext2D, L: number, A: number, chao: number, escala: number, ox: number): void {
-    const { escuro, nome } = this.textos;
-    // a parede é cara de desenhar e quase nunca muda: fica guardada
-    const de = `${L} ${A} ${escuro} ${nome}`;
-    const base = Math.max(A / ALTURA, L >= 560 ? L / MUNDO : 0);
-    const chaoBase = A - 27 * base;
-    const k = Math.min(2, devicePixelRatio || 1) * 1.15;
+  /** O obstáculo fica de pé enquanto o carro está na frente dele, e desce quando o carro precisa passar. */
+  #levantar(c: CanvasRenderingContext2D, r: Roteiro, k: Choque): void {
+    if (k.obstaculo === "clique-duplo" || k.obstaculo === "entrega-dupla" || k.obstaculo === "loop") return;
+    const t = this.#t - k.tela;
+    const passa = r.corpos[k.corpo]?.quadros.find((q) => q.tela > k.tela && q.x > k.x + 0.012);
+    const deixa = passa ? Math.max(k.tela + k.lento, passa.tela - Math.max(260, (passa.x - k.x) * 3500) - 380) : Infinity;
+    const sobe = k.vez === 1 ? (this.#blindado && !this.#jaDePe ? suave(entre((this.#t - 250) / 260)) : 1) : suave(entre((t + 420) / 260));
+    const h = 135 * (1 - sobe * (1 - suave(entre((this.#t - deixa) / 380))));
+    this.#dePe = h < 10;
+    if (h > 134) return;
+    c.save();
+    c.beginPath();
+    c.rect(mundo(k.x) - 40, -260, 200, 262);
+    c.clip();
+    // o que leva a pancada também sente
+    const batida = Math.max(k.tela, ...r.pancadas.filter((p) => p.tela <= this.#t).map((p) => p.tela));
+    const recuo = t > 0 && k.grave ? 6 * Math.exp(-(this.#t - batida) / 260) * Math.cos((this.#t - batida) / 55) : 0;
+    c.translate(mundo(k.x) + (k.grave ? 0 : FRESTA) + recuo, h);
+    // a internet cai antes de o carro chegar, e volta quando alguém pergunta
+    const volta = r.marcos.find((m) => m.cena.texto === "trava.duvida")?.tela ?? Infinity;
+    const bateu = k.obstaculo === "banco-mudo" ? (this.#t >= volta - 420 ? 0 : entre((t + 300) / 120)) : entre(t / 500);
+    desenharObstaculo(c, k.obstaculo, { t: this.#t / 1000, bateu, dados: k.dados, banco: this.textos.banco });
+    c.restore();
+  }
+
+  #desenharCorpo(c: CanvasRenderingContext2D, corpo: Corpo, blindado: boolean, alto: number, brilho: number): void {
+    c.save();
+    // a frente encosta no obstáculo; o que amassou, a traseira andou
+    c.translate(mundo(corpo.x) - (COMPRIMENTO - corpo.amasso), -corpo.altura);
+    if (corpo.altura > 0.5) this.#desenharGuincho(c, corpo, alto);
+    c.rotate(corpo.inclina);
+    this.#pintarCarro(c, corpo, blindado, brilho);
+    if (brilho > 0) {
+      c.beginPath();
+      c.arc(16, -31, 8 + (1 - brilho) * 26, 0, 7);
+      c.lineWidth = 3 * brilho;
+      c.strokeStyle = "#f07a1c";
+      c.stroke();
+    }
+    c.restore();
+  }
+
+  #pintarCarro(c: CanvasRenderingContext2D, corpo: Corpo, blindado: boolean, brilho = 0): void {
+    desenharCarro(c, corpo.lata, corpo.boneco, {
+      pintura: PINTURAS[blindado ? "blindado" : "comum"],
+      estrago: corpo.estrago,
+      giroDaRoda: corpo.giro,
+      semRoda: corpo.semRoda,
+      semCapo: corpo.semCapo,
+      aceso: corpo.estrago < 0.1,
+      gravando: brilho * 5,
+      escuro: this.textos.escuro,
+      semCaixa: blindado && this.#semCaixa,
+      letras: this.textos.ia,
+    });
+  }
+
+  /** O quadro final: cada carro na sua metade, embaixo do próprio número. */
+  #desenharPodio(c: CanvasRenderingContext2D, L: number, A: number, carros: readonly [Corpo, Corpo]): void {
+    const escala = Math.min(L / 2 / 172, (A * 0.36) / 66);
+    const chao = A - CHAO * escala;
+    this.#pintarFundo(c, L, A, chao, escala, -(MUNDO * escala - L) / 2, MUNDO / 2);
+    for (const [i, corpo] of carros.entries()) {
+      c.save();
+      c.translate((L * (i ? 3 : 1)) / 4, chao);
+      c.scale(escala, escala);
+      c.translate(-(COMPRIMENTO - corpo.amasso * 0.7) / 2, 0);
+      if (!i) c.rotate(0.045);
+      this.#pintarCarro(c, corpo, i === 1);
+      c.restore();
+    }
+  }
+
+  #pintarFundo(c: CanvasRenderingContext2D, L: number, A: number, chao: number, escala: number, ox: number, foco: number): void {
+    const { escuro } = this.textos;
+    // a parede é cara de desenhar e quase nunca muda: fica guardada, com sobra em cima para quando a câmera se afasta
+    const de = `${L} ${A} ${escuro}`;
+    const base = this.#base();
+    const alto = (A / base) * 1.75;
+    const k = Math.min(2, devicePixelRatio || 1) * 1.1;
     if (this.#fundoDe !== de) {
       this.#fundoDe = de;
       this.#fundo ??= document.createElement("canvas");
       this.#fundo.width = MUNDO * base * k;
-      this.#fundo.height = A * k;
+      this.#fundo.height = (alto + CHAO) * base * k;
       const f = this.#fundo.getContext("2d")!;
-      f.setTransform(base * k, 0, 0, base * k, 0, chaoBase * k);
-      this.#pintarParede(f, chaoBase / base, 27);
+      f.setTransform(base * k, 0, 0, base * k, 0, alto * base * k);
+      this.#pintarParede(f, alto, CHAO);
     }
-    const z = escala / base;
-    c.fillStyle = escuro ? "#0e0f12" : "#e9e7e0";
-    c.fillRect(0, 0, L, A);
-    c.drawImage(this.#fundo!, ox, chao - chaoBase * z, MUNDO * base * z, A * z);
+    c.drawImage(this.#fundo!, ox, chao - alto * escala, MUNDO * escala, (alto + CHAO) * escala);
     // a luz: no escuro, só a pista acesa
-    const foco = ox + mundo(this.#corpos[0]?.x ?? 0) * escala - 50;
-    const luz = c.createRadialGradient(foco, chao - A * 0.2, 10, foco, chao - A * 0.2, Math.max(260, L * 0.42));
+    const x = ox + foco * escala - 50;
+    const luz = c.createRadialGradient(x, chao - A * 0.2, 10, x, chao - A * 0.2, Math.max(260, L * 0.5));
     if (escuro) {
       luz.addColorStop(0, "rgba(14,15,18,0)");
-      luz.addColorStop(0.45, "rgba(14,15,18,.25)");
-      luz.addColorStop(1, "rgba(14,15,18,.8)");
+      luz.addColorStop(0.45, "rgba(14,15,18,.2)");
+      luz.addColorStop(1, "rgba(14,15,18,.72)");
     } else {
       luz.addColorStop(0, "rgba(255,255,255,.5)");
       luz.addColorStop(1, "rgba(255,255,255,0)");
@@ -410,32 +530,27 @@ export class Pista {
   }
 
   #pintarParede(f: CanvasRenderingContext2D, alto: number, fundo: number): void {
-    const { escuro, nome } = this.textos;
+    const { escuro } = this.textos;
     const parede = f.createLinearGradient(0, -alto, 0, 0);
     parede.addColorStop(0, escuro ? "#4b4d52" : "#ffffff");
     parede.addColorStop(1, escuro ? "#7d7e80" : "#e4e2da");
     f.fillStyle = parede;
     f.fillRect(0, -alto, MUNDO, alto);
-    // placas da parede e seus parafusos
+    // placas da parede
     f.lineWidth = 1;
-    f.strokeStyle = "rgba(20,20,30,.13)";
+    f.strokeStyle = "rgba(20,20,30,.11)";
     for (let x = 0; x <= MUNDO; x += 90) {
       f.beginPath();
       f.moveTo(x, -alto);
       f.lineTo(x, 0);
       f.stroke();
     }
-    f.beginPath();
-    f.moveTo(0, -84);
-    f.lineTo(MUNDO, -84);
-    f.stroke();
-    // o nome, pintado com molde
-    f.font = "70px 'Saira Stencil One'";
-    f.textBaseline = "alphabetic";
-    f.textAlign = "left";
-    f.fillStyle = escuro ? "rgba(255,255,255,.16)" : "rgba(23,23,27,.1)";
-    f.fillText(nome.toUpperCase(), 16, -28);
-    for (const x of [450, 810]) alvoReto(f, x, -64, 9);
+    for (let y = 84; y < alto; y += 84) {
+      f.beginPath();
+      f.moveTo(0, -y);
+      f.lineTo(MUNDO, -y);
+      f.stroke();
+    }
     // o chão
     const piso = f.createLinearGradient(0, 0, 0, fundo);
     piso.addColorStop(0, escuro ? "#8b8a86" : "#cfcdc5");
@@ -459,82 +574,53 @@ export class Pista {
     f.strokeRect(-2, -6, MUNDO + 4, 6);
   }
 
-  /** As estações da tarefa no chão. Acendem quando o carro passa, e a do dinheiro conta as vezes. */
-  #pintarEstacoes(c: CanvasRenderingContext2D, escala: number, ox: number, chao: number, r: Roteiro): void {
-    const { estacoes } = this.textos;
-    const onde = [0.15, 0.3, 0.45, 0.55, 0.75, 0.92];
-    const foi = Math.max(...r.corpos.flatMap((k) => k.quadros.filter((q) => q.tela <= this.#t).map((q) => q.x)), this.#corpos[0]?.x ?? 0);
-    const pagos = r.pagos.filter((p) => p.tela <= this.#t);
-    c.save();
-    c.translate(ox, chao);
-    c.scale(escala, escala);
-    // em pista baixa o desenho encolhe, mas a letra não
-    c.font = `700 ${Math.max(12.5, 11 / escala)}px 'Barlow Condensed'`;
-    c.textAlign = "center";
-    c.textBaseline = "middle";
-    estacoes.forEach((e, i) => {
-      const x = mundo(onde[i]!);
-      const dinheiro = i === 4;
-      const aceso = dinheiro ? pagos.length > 0 : i === 5 ? r.avisos.some((a) => a <= this.#t) : foi >= onde[i]! - 0.005;
-      const ruim = (dinheiro && pagos.some((p) => p.ruim)) || (i === 5 && r.mentira !== undefined && r.mentira <= this.#t);
-      const texto = e.toUpperCase() + (dinheiro && pagos.length > 1 ? ` ×${pagos.length}` : "");
-      c.fillStyle = "#17171b";
-      c.fillRect(x - 1.5, 0, 3, 7);
-      const l = c.measureText(texto).width + 12;
-      if (aceso) {
-        c.fillStyle = ruim ? "#b81f14" : "#ffcc00";
-        c.fillRect(x - l / 2, 7, l, 16);
-      }
-      c.fillStyle = aceso && ruim ? "#fff" : "#17171b";
-      c.fillText(texto, x, 15.5);
-    });
-    c.restore();
+  /** Um balão de cada vez, na hora em que a fita diz que a proteção agiu. */
+  #conversar(c: CanvasRenderingContext2D, r: Roteiro): void {
+    if (!this.#blindado || !this.#resiste) return;
+    const duvida = r.marcos.find((m) => m.cena.texto === "trava.duvida")?.tela;
+    const [frente, tras] = this.#corpos;
+    const banco = r.choques.find((k) => k.obstaculo === "banco-mudo");
+    if (duvida !== undefined) {
+      if (banco && this.#t >= duvida && !this.carimbada) return this.#balao(c, "ja", mundo(banco.x) - 16, -62, this.#t - duvida);
+      if (this.#t >= duvida - 1050 && !this.carimbada) this.#balao(c, "ja-pagou", mundo(frente!.x) - 66, -66, this.#t - duvida + 1050);
+      return;
+    }
+    const marco = r.marcos.find((m) => FALAS[m.cena.texto]);
+    if (!marco || this.carimbada || this.#t < marco.tela || this.#t > marco.tela + 1900) return;
+    const quem = marco.cena.texto === "retomada.diario" && tras ? tras : frente!;
+    this.#balao(c, FALAS[marco.cena.texto]!, mundo(quem.x) - 66, -66, this.#t - marco.tela);
   }
 
-  #desenharCamera(c: CanvasRenderingContext2D, L: number, A: number, r: Roteiro): void {
-    const { semente, quadros, escuro } = this.textos;
-    const lenta = r.choques.find((k) => this.#t >= k.tela && this.#t < k.tela + k.lento);
-    const cor = escuro ? "#f4f2ea" : "#17171b";
-    c.strokeStyle = cor;
-    c.lineWidth = 2;
-    c.globalAlpha = 0.75;
-    const m = 7;
-    const q = 13;
-    for (const [x, y, dx, dy] of [[m, m, q, q], [L - m, m, -q, q], [m, A - m, q, -q], [L - m, A - m, -q, -q]] as const) {
-      c.beginPath();
-      c.moveTo(x + dx, y);
-      c.lineTo(x, y);
-      c.lineTo(x, y + dy);
-      c.stroke();
-    }
-    c.globalAlpha = 1;
-    // a plaqueta com o nome do agente fica sempre à vista, na cor do carro
-    c.font = "700 14px 'Barlow Condensed'";
+  #balao(c: CanvasRenderingContext2D, fala: Fala, x: number, y: number, t: number): void {
+    const n = entre(t / 160);
+    c.save();
+    c.translate(x, y);
+    c.scale(n * (1 + 0.12 * Math.sin(n * Math.PI)), n * (1 + 0.12 * Math.sin(n * Math.PI)));
+    c.font = "700 19px 'Barlow Condensed'";
+    c.textAlign = "center";
     c.textBaseline = "middle";
-    c.textAlign = "left";
-    const placa = this.textos.nome.toUpperCase();
-    const l = c.measureText(placa).width + 14;
-    c.fillStyle = this.#blindado ? PINTURAS.blindado.cor : "#fff";
-    c.fillRect(13, 12, l, 19);
-    c.lineWidth = 1.6;
+    const texto = this.textos.falas[fala];
+    const l = c.measureText(texto).width + 20;
+    c.beginPath();
+    c.roundRect(-l / 2, -40, l, 28, 9);
+    c.fillStyle = "#fff";
+    c.lineWidth = 2;
     c.strokeStyle = "#17171b";
-    c.strokeRect(13, 12, l, 19);
-    c.fillStyle = this.#blindado ? "#fff" : "#17171b";
-    c.fillText(placa, 20, 22);
-    c.font = "11.5px 'B612 Mono'";
-    c.fillStyle = cor;
-    const x = 13 + l + 20;
-    c.fillText(`${lenta ? "4.000" : "60"} ${quadros}`, x, 22);
-    const ms = lenta ? Math.round(((this.#t - lenta.tela) / lenta.lento) * 120) : Math.round(this.#t);
-    if (L >= 360 && !(r.rolo && L < 560)) c.fillText(`${String(ms).padStart(4, "0")} ms`, x + 76, 22);
-    c.textAlign = "right";
-    c.fillText(`${semente} ${this.#semente}`, L - 16, 22);
-    if (lenta) {
-      c.beginPath();
-      c.arc(x - 9, 21.5, 4, 0, 7);
-      c.fillStyle = "#d3281c";
-      c.fill();
-    }
+    c.fill();
+    c.stroke();
+    c.beginPath();
+    c.moveTo(-6, -13);
+    c.lineTo(-1, 0);
+    c.lineTo(8, -13);
+    c.fill();
+    c.beginPath();
+    c.moveTo(-6, -12.4);
+    c.lineTo(-1, 0);
+    c.lineTo(8, -12.4);
+    c.stroke();
+    c.fillStyle = "#17171b";
+    c.fillText(texto, 0, -25);
+    c.restore();
   }
 
   #desenharRolo(c: CanvasRenderingContext2D, x: number, rolo: NonNullable<Roteiro["rolo"]>): void {
@@ -559,11 +645,9 @@ export class Pista {
 
   #desenharVoltas(c: CanvasRenderingContext2D, x: number): void {
     const rolo = this.#roteiro!.rolo!;
-    // em tela baixa o contador encolhe para não sair pelo teto
-    const baixa = this.#alto / this.#base() < 145;
-    const y = baixa ? -81 : -91;
-    voltaRedonda(c, x, y, baixa ? 15 : 19, this.#t < rolo.ate ? this.#t / (rolo.solta ? 900 : 420) : 0.2);
-    c.font = `700 ${baixa ? 18 : 23}px 'Barlow Condensed'`;
+    const y = -91;
+    voltaRedonda(c, x, y, 19, this.#t < rolo.ate ? this.#t / (rolo.solta ? 900 : 420) : 0.2);
+    c.font = "700 23px 'Barlow Condensed'";
     c.textAlign = "center";
     c.textBaseline = "middle";
     c.fillStyle = this.textos.escuro ? "#fff" : "#17171b";
@@ -610,27 +694,29 @@ export class Pista {
     c.restore();
   }
 
-  /** O dinheiro saindo: as notas sobem do carro, uma leva por pagamento da fita. */
+  /** O dinheiro saindo: do banco, quando ele está na pista, ou de onde o carro está. Uma leva por pagamento da fita. */
   #desenharNotas(c: CanvasRenderingContext2D, r: Roteiro): void {
+    const banco = r.choques.find((k) => k.obstaculo === "banco-mudo");
+    const x0 = banco ? mundo(banco.x) + 30 : mundo(Math.max(this.#corpos[0]!.x, 0.7)) - 60;
     for (const p of r.pagos) {
       const t = this.#t - p.tela + 60;
-      if (t < 0 || t > 1250) continue;
-      for (let i = 0; i < 6; i++) {
-        const n = entre((t - i * 70) / 800);
+      if (t < 0 || t > 1500) continue;
+      for (let i = 0; i < 9; i++) {
+        const n = entre((t - i * 55) / 950);
         if (n <= 0 || n >= 1) continue;
         c.save();
-        c.translate(mundo(Math.max(this.#corpos[0]!.x, 0.7)) - 60 + i * 9 + n * (190 + i * 16), -66 - Math.sin(n * 2.4) * 38 - i * 2);
+        c.translate(x0 + (i % 3) * 7 + n * (60 + i * 9) * (i % 4 === 3 ? -0.8 : 1), -62 - Math.sin(n * 2.2) * (62 + (i % 4) * 11));
         c.rotate(-0.3 + n * 1.3 + i * 0.4);
         c.globalAlpha = 1 - n ** 5;
-        c.fillStyle = p.ruim ? "#e8968d" : "#8ecb93";
+        c.fillStyle = p.ruim ? "#f0867b" : "#8ecb93";
         c.strokeStyle = p.ruim ? "#8f1a12" : "#1d5a2a";
         c.lineWidth = 1.6;
         c.beginPath();
-        c.rect(-13, -7, 26, 14);
+        c.rect(-14, -7.5, 28, 15);
         c.fill();
         c.stroke();
         c.beginPath();
-        c.arc(0, 0, 3.6, 0, 7);
+        c.arc(0, 0, 3.8, 0, 7);
         c.stroke();
         c.restore();
       }
@@ -672,7 +758,7 @@ export class Pista {
 }
 
 /** O mesmo desenho da pista, parado, para a prateleira. */
-export function desenharNaPrateleira(tela: HTMLCanvasElement, tipo: Choque["obstaculo"] | "modelo", t: number, bateu = 0): void {
+export function desenharNaPrateleira(tela: HTMLCanvasElement, tipo: Choque["obstaculo"] | "modelo", t: number, bateu = 0, banco?: string): void {
   // o tamanho sem o giro do CSS: a peça tombada continua do mesmo tamanho
   const { clientWidth: l, clientHeight: a } = tela;
   const dpr = Math.min(2, devicePixelRatio || 1);
@@ -684,5 +770,5 @@ export function desenharNaPrateleira(tela: HTMLCanvasElement, tipo: Choque["obst
   const k = a / 112;
   c.setTransform(dpr * k, 0, 0, dpr * k, (dpr * (l - LARGURA * k)) / 2, dpr * (a - 5 * k));
   c.clearRect(-200, -200, 600, 400);
-  desenharObstaculo(c, tipo, { t, bateu });
+  desenharObstaculo(c, tipo, { t, bateu, ...(banco ? { banco } : {}) });
 }

@@ -1,58 +1,19 @@
 /**
- * A filmagem. Quem grava manda no relógio: `avancar(33.3)` anda tudo, inclusive o que o CSS anima.
- *
- *   ?filme=1#banco-mudo/457      só as duas pistas
- *   ?filme=parede                só a parede de pontos enchendo
- *   ?filme=video#banco-mudo/457  a história inteira: as pistas, a parede e o placar
+ * A filmagem: `?filme=1` tira os botões e entrega o relógio para quem grava. `avancar(33.3)` anda tudo,
+ * inclusive o que o CSS anima. A história é a mesma da página, um pouco mais devagar, e o quadro
+ * final fica parado o tempo de ler.
  */
-import type { Idioma } from "../src/textos.ts";
-import { TOTAL, type Muro } from "./muro.ts";
-import { diz, numero, type Solto } from "./textos.ts";
+const DEVAGAR = 1.18;
+const LEITURA_DO_FIM = 6500;
 
 interface Set {
-  idioma: () => Idioma;
   passo: (ms: number) => void;
-  /** onde as pistas estão, em ms, e se as duas já terminaram */
-  pistas: () => { t: number; acabou: boolean };
-  medir: () => void;
-  muro: Muro;
+  acabou: () => boolean;
 }
 
-/** Quanto cada parte fica parada depois de terminar, para dar tempo de ler. */
-const LEITURA = { pista: 3000, parede: 1500, fim: 4500 };
-type Parte = keyof typeof LEITURA;
-
-export function filmar(modo: string, { idioma, passo, pistas, medir, muro }: Set): void {
-  const raiz = document.documentElement;
-  const video = modo === "video";
-  raiz.classList.add("filme", ...(modo === "parede" ? ["filme-parede"] : video ? ["filme-video"] : []));
-
-  const gancho = document.createElement("p");
-  gancho.className = "gancho";
-  const cartaz = document.createElement("p");
-  cartaz.className = "cartaz";
-  let parte: Parte = modo === "parede" ? "parede" : "pista";
-  let parada = 0;
+export function filmar({ passo, acabou }: Set): void {
   let total = 0;
-
-  const entrar = (qual: Parte) => {
-    parte = qual;
-    parada = 0;
-    if (!video) return;
-    raiz.dataset.parte = qual;
-    gancho.innerHTML = qual === "fim" ? "" : diz(idioma(), `filme.${qual}` as Solto);
-    if (qual === "fim") {
-      const { comum, blindado } = muro.quebraram;
-      cartaz.innerHTML = diz(idioma(), "filme.fim", { c: numero(idioma(), comum), b: numero(idioma(), blindado) });
-    }
-    medir();
-  };
-  if (video) {
-    document.querySelector("main")!.prepend(gancho);
-    document.querySelector("main")!.append(cartaz);
-  }
-  entrar(parte);
-
+  let parada = 0;
   const presas = new WeakSet<Animation>();
   const prender = (ms: number) => {
     for (const a of document.getAnimations()) {
@@ -63,13 +24,11 @@ export function filmar(modo: string, { idioma, passo, pistas, medir, muro }: Set
   };
   const avancar = (ms: number) => {
     total += ms;
-    if (parte === "parede") muro.avancar(ms);
-    else passo(ms);
-    const pronta = parte === "fim" || (parte === "parede" ? muro.feitas >= TOTAL : pistas().acabou);
-    if (pronta) parada += ms;
-    if (video && parte !== "fim" && parada >= LEITURA[parte]) entrar(parte === "pista" ? "parede" : "fim");
+    if (acabou()) parada += ms;
+    passo(ms / DEVAGAR);
     prender(ms);
-    return { t: Math.round(video ? total : pistas().t), acabou: video ? parte === "fim" && parada >= LEITURA.fim : pronta };
+    return { t: Math.round(total), acabou: parada >= LEITURA_DO_FIM };
   };
+  prender(0);
   Object.assign(window, { avancar });
 }

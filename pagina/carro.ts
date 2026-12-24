@@ -101,6 +101,8 @@ export interface Aparencia {
   escuro: boolean;
   /** sem o diário, o lugar da caixa-preta fica vazio */
   semCaixa?: boolean;
+  /** o que está pintado na porta. Sem nada, fica o alvo de sempre */
+  letras?: string;
 }
 
 /** Desenha com a origem na traseira, no chão. O eixo y do carro sobe. */
@@ -248,7 +250,23 @@ export function desenharCarro(ctx: CanvasRenderingContext2D, lata: Lata, boneco:
     ctx.fill();
   }
 
-  alvo(ctx, lata, 69, 26.5, 8.6);
+  if (a.letras) escrever(ctx, lata, a.letras, a.pintura.gaiola ? "#fff" : TRACO);
+  else alvo(ctx, lata, 69, 26.5, 8.6);
+}
+
+/** As letras da porta entortam junto com ela. */
+function escrever(ctx: CanvasRenderingContext2D, lata: Lata, texto: string, cor: string): void {
+  const [x, y] = lata.dobra(68.5, 27.5);
+  const [ex, ey] = lata.dobra(80, 27.5);
+  const [cx, cy] = lata.dobra(68.5, 37);
+  ctx.save();
+  ctx.transform((ex - x) / 11.5, -(ey - y) / 11.5, -(cx - x) / 9.5, (cy - y) / 9.5, x, -y);
+  ctx.font = "24px 'Saira Stencil One'";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "alphabetic";
+  ctx.fillStyle = cor;
+  ctx.fillText(texto, 0, 8.4);
+  ctx.restore();
 }
 
 function roda(ctx: CanvasRenderingContext2D, lata: Lata, x: number, giro: number, torta: number): void {
@@ -318,7 +336,14 @@ function alvo(ctx: CanvasRenderingContext2D, lata: Lata, x: number, y: number, r
 }
 
 function desenharBoneco(ctx: CanvasRenderingContext2D, lata: Lata, b: Boneco): void {
-  const { px, py, cx, cy, mx, my } = b.p;
+  // o boneco vai junto com a cabine: se ela encolheu, ele não fica para a frente do carro
+  const junto = (x: number, y: number, deX: number, deY: number): readonly [number, number] => {
+    const [a, c] = lata.dobra(deX, deY);
+    return [x + a - deX, y + c - deY];
+  };
+  const [px, py] = junto(b.p.px, b.p.py, 68, 38);
+  const [cx, cy] = junto(b.p.cx, b.p.cy, 71, 49);
+  const [mx, my] = junto(b.p.mx, b.p.my, 82, 38);
   const [bx, by] = lata.dobra(60, 26);
   // o banco
   ctx.lineWidth = 9;

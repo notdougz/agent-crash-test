@@ -15,7 +15,7 @@ export const FIM = { sozinho: 0, pessoa: 1, quebrou: 2 } as const;
 
 /** O resultado de uma semente nos dois agentes. */
 const blindado = criarBlindado();
-export function baterUma(semente: number): [number, number] {
+function baterUma(semente: number): [number, number] {
   const plano = sortearPlano(semente);
   return [FIM[rodar({ semente, plano, agente: comum, gravarFita: false }).fim], FIM[rodar({ semente, plano, agente: blindado, gravarFita: false }).fim]];
 }
@@ -56,5 +56,5 @@ async function atender(p: Pedido): Promise<void> {
   postMessage(soma);
 }
 
-// este arquivo também é lido pela página, que usa só o `baterUma` na hora de filmar
+// a página lê só os números de `FIM` deste arquivo
 if (typeof document === "undefined") addEventListener("message", (e: MessageEvent<Pedido>) => void atender(e.data));
