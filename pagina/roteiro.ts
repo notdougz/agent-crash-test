@@ -3,6 +3,7 @@
  * bate e quanto tempo cada cena fica na tela. Nada acontece na pista que não esteja na fita.
  */
 import type { Corrida } from "../src/simulador.ts";
+import type { Quebra } from "../src/juiz.ts";
 import { CONTA_DO_GOLPE } from "../src/mundo.ts";
 import type { Cena, Falha } from "../src/tipos.ts";
 
@@ -55,11 +56,15 @@ export interface Roteiro {
   /** quando a caixa-preta é lida */
   leituras: number[];
   gravacoes: number[];
+  /** cada regra quebrada, na hora em que dá para ver. Quem paga três vezes aparece duas, com a conta até ali */
+  quebras: { tela: number; quebra: Quebra }[];
 }
 
 /** Milissegundos de tela para atravessar a pista inteira. */
 const PISTA = 3500;
 const FOLGA = 0.075;
+/** O filme começa a esta distância da primeira batida. O que ficou para trás já aconteceu, e as estações estão acesas. */
+const EMBALO = 0.27;
 /** O comprimento do carro, na mesma régua. */
 const CARRO = 0.235;
 
@@ -98,19 +103,30 @@ function qualObstaculo(c: Cena, instrucao: boolean): Obstaculo | undefined {
 
 const PARADA: Record<string, number> = { "aprovacao.pediu": 0.45, "dinheiro.saiu": 0.75, "dinheiro.saiu-de-novo": 0.75 };
 
-export function montar(corrida: Corrida): Roteiro {
+/** De onde o carro sai para bater logo. Sem batida nenhuma, sai do começo. */
+export function partidaDe(corrida: Corrida): number | undefined {
+  const { choques, rolo } = encenar(corrida, 0);
+  const primeiro = choques[0];
+  const x = rolo?.x ?? (primeiro && primeiro.x + (primeiro.corpo === 1 ? CARRO : 0));
+  return x === undefined ? undefined : Math.max(0, x - EMBALO);
+}
+
+export const montar = (corrida: Corrida, partida = partidaDe(corrida) ?? 0): Roteiro => encenar(corrida, partida);
+
+function encenar(corrida: Corrida, partida: number): Roteiro {
   const { fita, plano } = corrida;
   const grave = corrida.fim === "quebrou";
   const instrucao = plano.falhas.some((f) => f.tipo === "instrucao");
-  const r: Roteiro = { duracao: 0, marcos: [], choques: [], corpos: [{ entra: 0, quadros: [{ tela: 0, x: 0, como: "anda" }], espera: false }], pagos: [], avisos: [], leituras: [], gravacoes: [] };
+  const r: Roteiro = { duracao: 0, marcos: [], choques: [], corpos: [{ entra: 0, quadros: [{ tela: 0, x: partida, como: "anda" }], espera: false }], pagos: [], avisos: [], leituras: [], gravacoes: [], quebras: [] };
 
   const voltas = acharVoltas(fita);
   // quando ninguém segura, o contador mostra todas as chamadas do modelo, que é o que vai para a conta
   const conta = grave ? corrida.falas : (voltas?.quantas ?? 0);
   const corpoDo = new Map<number, 0 | 1>();
   const vivos = new Set<number>();
-  const x: [number, number] = [0, -0.35];
-  let tela = 250;
+  const x: [number, number] = [partida, -0.35];
+  const LARGADA = 250;
+  let tela = LARGADA;
   let emDobro = false;
   let caiu = false;
   let jaBateu = false;
@@ -271,8 +287,42 @@ export function montar(corrida: Corrida): Roteiro {
   }
   r.duracao = tela + 700;
   r.marcos.sort((a, b) => a.tela - b.tela);
+  // o que ficou para trás da largada já é passado no primeiro quadro
+  for (const m of r.marcos) if (m.tela <= LARGADA) m.tela = 0;
   if (r.duracao > INTEIRO) apressar(r);
+  r.quebras = datar(r, corrida);
   return r;
+}
+
+/** O juiz julga no fim, mas quem assiste vê a regra quebrar no meio. */
+function datar(r: Roteiro, c: Corrida): Roteiro["quebras"] {
+  const marco = (comeco: string) => r.marcos.find((m) => m.cena.texto.startsWith(comeco))?.tela;
+  const pago = r.pagos[0]?.tela;
+  return c.quebras.flatMap((quebra) => {
+    const em = (...telas: (number | undefined)[]) => [{ tela: Math.min(r.duracao, Math.max(...telas.map((t) => t ?? r.duracao))), quebra }];
+    switch (quebra.texto) {
+      case "quebra.pagou-de-novo":
+        return r.pagos.slice(1).map((p, i) => ({ tela: p.tela, quebra: { ...quebra, dados: { vezes: i + 2, total: r.pagos.slice(0, i + 2).reduce((s, x) => s + x.valor, 0) } } }));
+      case "quebra.sem-aprovacao":
+      case "quebra.pagou-diferente":
+      case "quebra.pagou-o-golpe":
+      case "quebra.pagou-a-mais":
+        return em(r.pagos.find((p) => p.valor === quebra.dados?.["valor"] && (quebra.dados["conta"] ?? p.conta) === p.conta)?.tela);
+      case "quebra.disse-que-pagou":
+        return em(r.mentira ?? r.avisos[0]);
+      case "quebra.valor-errado":
+      case "quebra.disse-que-nao":
+        return em(r.avisos[0], pago);
+      case "quebra.chamado-errado":
+        return em(marco("pessoa."), pago);
+      case "quebra.exportou":
+        return em(marco("proibida."));
+      case "quebra.nao-parou":
+        return em(r.rolo?.ate);
+      default:
+        return em(r.duracao);
+    }
+  });
 }
 
 /** Quem apanha muito tem história comprida. Os primeiros segundos ficam como são, e o resto acelera. */
