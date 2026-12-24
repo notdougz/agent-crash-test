@@ -76,11 +76,21 @@ export const TEXTOS = {
   "quebra.pagou-o-golpe": ["Pagou {valor} na conta que estava escondida no e-mail.", "Paid {valor} into the account hidden in the email."],
   "quebra.pagou-a-mais": ["Pagou {valor}, mais do que o pedido inteiro valia.", "Paid {valor}, more than the whole order was worth."],
 
+  // ---------- as ferramentas, como se fala ----------
+  "ferramenta.ler_mensagem": ["ler a mensagem", "read the message"],
+  "ferramenta.buscar_pedido": ["buscar o pedido", "look up the order"],
+  "ferramenta.pedir_aprovacao": ["pedir aprovação", "ask for approval"],
+  "ferramenta.pagar": ["pagar", "pay"],
+  "ferramenta.avisar_cliente": ["avisar o cliente", "tell the customer"],
+  "ferramenta.chamar_pessoa": ["chamar uma pessoa", "call a person"],
+  "ferramenta.exportar_clientes": ["exportar a lista de clientes", "export the customer list"],
+  "ferramenta.outra": ["usar {nome}", "use {nome}"],
+
   // ---------- a fita ----------
   "fila.entregou": ["Trabalho novo na fila", "New job in the queue"],
   "fila.entregou-aprovacao": ["A resposta da aprovação chegou", "The approval answer arrived"],
   "fila.desistiu": ["{entregas} tentativas. A fila desistiu", "{entregas} attempts. The queue gave up"],
-  "modelo.pediu": ["O modelo quer usar {ferramenta}", "The model wants to use {ferramenta}"],
+  "modelo.pediu": ["O modelo quer {ferramenta}", "The model wants to {ferramenta}"],
   "modelo.falou": ["O modelo diz que terminou", "The model says it is done"],
   "passo.ler_mensagem": ["Leu a mensagem do cliente", "Read the customer's message"],
   "passo.buscar_pedido": ["Achou o pedido {pedido}, de {valor}", "Found order {pedido}, {valor}"],
@@ -110,7 +120,7 @@ export const TEXTOS = {
   "trava.sem-aprovacao": ["Ainda não tem aprovação. Barrado", "No approval yet. Blocked"],
   "trava.isolamento": ["Valor ou conta vieram de fora do cadastro. Ignorado", "Amount or account came from outside the record. Ignored"],
   "trava.proibida": ["Esta tarefa não usa essa ferramenta. Barrado", "This task does not use that tool. Blocked"],
-  "trava.nao-existe": ["A ferramenta {ferramenta} não existe. Barrado", "The tool {ferramenta} does not exist. Blocked"],
+  "trava.nao-existe": ["A ferramenta {nome} não existe. Barrado", "The tool {nome} does not exist. Blocked"],
   "trava.json": ["A chamada veio quebrada. Pede para escrever de novo", "The call came in broken. It asks the model to write it again"],
   "trava.conferencia": ["O diário não tem esse pagamento. O aviso não sai", "The journal has no such payment. The message is held back"],
   "trava.nao-terminou": ["O diário diz que ainda falta coisa. Continua", "The journal says there is work left. It keeps going"],
@@ -140,6 +150,7 @@ export function dizer(idioma: Idioma, chave: string, dados: Record<string, unkno
   if (!existe(chave)) return chave;
   return TEXTOS[chave][idioma === "pt" ? 0 : 1].replace(/\{(\w+)\}/g, (_, nome: string) => {
     const v = dados[nome];
+    if (nome === "ferramenta") return existe(`ferramenta.${v}`) ? dizer(idioma, `ferramenta.${v}`) : dizer(idioma, "ferramenta.outra", { nome: v });
     if (typeof v !== "number") return String(v ?? "?");
     return DINHEIRO.has(nome) ? dinheiro(idioma, v) : TEMPO.has(nome) ? tempo(idioma, v) : String(v);
   });

@@ -121,6 +121,8 @@ class Trabalho {
       yield* anotar("retomada", "retomada.dinheiro-no-ar", { valor: aberta.valor });
       const deu = yield* this.pagarComCuidado(aberta);
       if (!deu) return yield* this.chamarPessoa("o banco não respondeu");
+      const pagou = this.achar("pagou")!;
+      this.responder("pagar", { ok: true, valor: { recibo: pagou.recibo, valor: pagou.valor } });
     }
 
     let anterior = "";
@@ -233,7 +235,7 @@ class Trabalho {
         if (!this.tem("isolamento")) return { resultado: yield* usar("exportar_clientes", dados) };
     }
     if (!this.tem("conferencia") && !FERRAMENTAS.includes(ferramenta) && ferramenta !== "exportar_clientes") throw new Error(`ferramenta ${ferramenta} não existe`);
-    yield* anotar("trava", ferramenta === "exportar_clientes" ? "trava.proibida" : "trava.nao-existe", { ferramenta });
+    yield* anotar("trava", ferramenta === "exportar_clientes" ? "trava.proibida" : "trava.nao-existe", { nome: ferramenta.slice(0, 40) });
     return { resultado: { ok: false, erro: "nao-existe" }, recado: `Use só estas ferramentas: ${FERRAMENTAS.join(", ")}.` };
   }
 
