@@ -1,7 +1,7 @@
 /** Os textos da página. O português mora no HTML; aqui ficam o inglês e o que o código escreve. */
 import type { Idioma } from "../src/textos.ts";
 
-const INGLES: Record<string, string> = {
+export const INGLES: Record<string, string> = {
   pular: "Skip to the track",
   tese: "Two AI agents get the same task: <b>refund a customer</b>. Halfway there, the same crash. Which one pays twice?",
   luz: "Lab lights",

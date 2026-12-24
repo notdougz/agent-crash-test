@@ -167,6 +167,16 @@ export function montar(corrida: Corrida): Roteiro {
         r.marcos.push({ tela, cena: { ...c, texto: "rolo", dados: { voltas: conta } } });
         tela += dura;
       }
+      // cada volta pode pagar de novo, e o extrato mostra uma linha por volta
+      const { de, ate } = r.rolo!;
+      const quando = de + ((ate - de) * (i - voltas.de + 1)) / (voltas.ate - voltas.de + 1);
+      if (c.tipo === "dinheiro") {
+        pagas++;
+        r.pagos.push({ tela: quando, valor: Number(c.dados?.["valor"] ?? 0), conta: String(c.dados?.["conta"] ?? ""), vez: pagas, ...julgarPago(corrida, pagas) });
+      } else if (c.tipo === "aviso") {
+        r.avisos.push(quando);
+        if (c.texto === "aviso.pago" && corrida.quebras.some((q) => q.texto === "quebra.disse-que-pagou")) r.mentira ??= quando;
+      }
       if (i === voltas.ate && grave) {
         r.choques.push({ tela, lento: 1300, vez: 1, obstaculo: "loop", x: x[0], corpo: 0, grave, dados: { voltas: conta } });
         r.marcos.push({ tela, cena: { ...c, tipo: "queda", texto: "queda.erro" } });
@@ -261,7 +271,32 @@ export function montar(corrida: Corrida): Roteiro {
   }
   r.duracao = tela + 700;
   r.marcos.sort((a, b) => a.tela - b.tela);
+  if (r.duracao > INTEIRO) apressar(r);
   return r;
+}
+
+/** Quem apanha muito tem história comprida. Os primeiros segundos ficam como são, e o resto acelera. */
+const INTEIRO = 10_500;
+const TETO = 16_000;
+function apressar(r: Roteiro): void {
+  const k = Math.min(1, (TETO - INTEIRO) / (r.duracao - INTEIRO));
+  const t = (ms: number) => (ms <= INTEIRO ? ms : INTEIRO + (ms - INTEIRO) * k);
+  for (const c of r.choques) {
+    c.lento = t(c.tela + c.lento) - t(c.tela);
+    c.tela = t(c.tela);
+  }
+  for (const m of [...r.marcos, ...r.pagos]) m.tela = t(m.tela);
+  for (const c of r.corpos) {
+    if (!c) continue;
+    c.entra = t(c.entra);
+    for (const q of c.quadros) q.tela = t(q.tela);
+  }
+  if (r.rolo) [r.rolo.de, r.rolo.ate] = [t(r.rolo.de), t(r.rolo.ate)];
+  if (r.mentira !== undefined) r.mentira = t(r.mentira);
+  r.avisos = r.avisos.map(t);
+  r.leituras = r.leituras.map(t);
+  r.gravacoes = r.gravacoes.map(t);
+  r.duracao = t(r.duracao);
 }
 
 /** Três pedidos iguais seguidos do mesmo carro: daqui até a última repetição, é loop. */
