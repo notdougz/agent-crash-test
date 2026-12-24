@@ -1,9 +1,9 @@
 /**
  * A pista. Liga a fila, os dois workers, o agente e o mundo no relógio de mentira, aplica as
- * falhas do plano e grava a fita. Mesma semente, mesmo plano, mesma fita, letra por letra.
+ * falhas do plano e grava a fita. Mesma semente, mesmo plano, a fita sai idêntica.
  */
 import { Agenda } from "./agenda.ts";
-import { criarModelo } from "./modelo.ts";
+import { criarModelo, type Modelo } from "./modelo.ts";
 import { Mundo, TRABALHO, type Pagamento, type Pedido, type TelaDeAprovacao } from "./mundo.ts";
 import { julgar, type Quebra } from "./juiz.ts";
 import { criarSorteio } from "./sorteio.ts";
@@ -72,7 +72,8 @@ export interface Corrida {
   chamados: Mundo["chamados"];
 }
 
-export function rodar(o: { semente: number; plano: Plano; agente: Agente; gravarFita?: boolean }): Corrida {
+/** Sem `modelo`, quem dirige é o dublê do plano. */
+export function rodar(o: { semente: number; plano: Plano; agente: Agente; modelo?: Modelo; gravarFita?: boolean }): Corrida {
   const { semente, plano, agente } = o;
   const agenda = new Agenda();
   const atrasos = criarSorteio(semente, "atrasos");
@@ -95,7 +96,7 @@ export function rodar(o: { semente: number; plano: Plano; agente: Agente; gravar
       porNaFila({ trabalho: TRABALHO, motivo: "aprovacao", aprovacao: { id, resposta }, entrega: 0 });
     },
   });
-  const modelo = criarModelo(plano, criarSorteio(semente, "modelo"), mundo.pedidoOriginal);
+  const modelo = o.modelo ?? criarModelo(plano, criarSorteio(semente, "modelo"), mundo.pedidoOriginal);
 
   // ---------- falhas marcadas por momento ----------
 
