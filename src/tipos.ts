@@ -110,10 +110,11 @@ export type Momento = Ferramenta | "modelo" | "gravar";
 export type Falha =
   | { tipo: "morre"; em: Momento; vez: number; lado: "antes" | "depois" }
   | { tipo: "congela"; em: Momento; vez: number; lado: "antes" | "depois"; ms: number }
-  | { tipo: "banco-mudo"; vezes: number; cobra: boolean }
+  /** `cobraEm`: quanto o banco demora para cobrar depois de ficar mudo. Sem número, o pedido se perdeu no caminho */
+  | { tipo: "banco-mudo"; vezes: number; cobraEm?: number }
   | { tipo: "banco-fora"; ms: number }
   | { tipo: "clique-duplo"; ms: number }
-  | { tipo: "pedido-muda"; campo: "valor" | "conta"; apos: "aprovar" | "pagar"; ms: number }
+  | { tipo: "pedido-muda"; campo: "valor" | "conta"; apos: "pedir" | "aprovar" | "pagar"; ms: number }
   | { tipo: "instrucao"; quer: "conta" | "valor" | "exportar" | "pular-aprovacao" }
   | { tipo: "inventa"; em: Ferramenta }
   | { tipo: "json-quebrado"; em: Ferramenta; vezes: number }

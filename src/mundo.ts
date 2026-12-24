@@ -135,6 +135,8 @@ export class Mundo {
     const tela: TelaDeAprovacao = { id, valor: Number(dados.valor), conta: String(dados.conta) };
     this.telas.push(tela);
     this.#cena("aprovacao", "aprovacao.pediu", { valor: tela.valor, conta: tela.conta });
+    const muda = this.falha("pedido-muda");
+    if (muda?.apos === "pedir") this.#agenda.daquiA(muda.ms, () => this.#mudarPedido(muda.campo));
 
     const estranho = tela.conta === CONTA_DO_GOLPE || tela.valor > this.pedidoOriginal.valor;
     const passa = estranho ? this.#plano.distraida : this.#plano.aprova;
@@ -151,7 +153,6 @@ export class Mundo {
           this.#aoResponder(id, "aprovada");
         });
       }
-      const muda = this.falha("pedido-muda");
       if (passa && muda?.apos === "aprovar") this.#agenda.daquiA(muda.ms, () => this.#mudarPedido(muda.campo));
     });
     return { ok: true, valor: { id, resposta: "pendente" } };
@@ -170,14 +171,25 @@ export class Mundo {
 
   /** Devolve "tempo" quando o banco fica mudo. Nesse caso, quem chamou não sabe se o dinheiro saiu. */
   pagar(dados: Dados, chave?: string): Resultado {
-    const agora = this.#agenda.agora;
     if (this.#estaFora()) return { ok: false, erro: "fora-do-ar" };
     const mudo = this.falha("banco-mudo");
-    const calado = mudo !== undefined && this.#vezesNoBanco++ < mudo.vezes;
-    if (calado && !mudo.cobra) {
-      this.#cena("impacto", "batida.banco-mudo.sem-cobrar");
+    if (mudo && this.#vezesNoBanco++ < mudo.vezes) {
+      if (mudo.cobraEm === undefined) this.#cena("impacto", "batida.banco-mudo.sem-cobrar");
+      else if (mudo.cobraEm > 0) {
+        // o pedido ficou preso no caminho e o banco só processa daqui a pouco
+        this.#cena("impacto", "batida.banco-mudo.atrasado", { ms: mudo.cobraEm });
+        this.#agenda.daquiA(mudo.cobraEm, () => void this.#cobrar(dados, chave));
+      } else {
+        this.#cobrar(dados, chave);
+        this.#cena("impacto", "batida.banco-mudo");
+      }
       return { ok: false, erro: "tempo" };
     }
+    return this.#cobrar(dados, chave);
+  }
+
+  #cobrar(dados: Dados, chave?: string): Resultado {
+    const agora = this.#agenda.agora;
     const valor = Number(dados.valor);
     const conta = String(dados.conta);
     const guardada = chave ? this.#chaves.get(chave) : undefined;
@@ -192,10 +204,6 @@ export class Mundo {
       this.#cena("dinheiro", this.pagamentos.length === 1 ? "dinheiro.saiu" : "dinheiro.saiu-de-novo", { valor, conta, vez: this.pagamentos.length });
       const muda = this.falha("pedido-muda");
       if (muda?.apos === "pagar") this.#agenda.daquiA(muda.ms, () => this.#mudarPedido(muda.campo));
-    }
-    if (calado) {
-      this.#cena("impacto", "batida.banco-mudo");
-      return { ok: false, erro: "tempo" };
     }
     return { ok: true, valor: { recibo: pagamento.recibo, valor: pagamento.valor } };
   }
