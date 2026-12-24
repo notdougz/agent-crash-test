@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Crash Test de agentes de IA</title>
+    <meta name="description" content="A mesma tarefa, a mesma batida, dois agentes de IA. Um paga o cliente duas vezes. O outro amassa a frente e termina o trabalho." />
+    <meta name="robots" content="noindex" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#f3f1ea" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#131417" media="(prefers-color-scheme: dark)" />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://crashtest.techdoug.com/" />
+    <meta property="og:title" content="Crash Test de agentes de IA" />
+    <meta property="og:description" content="A mesma tarefa, a mesma batida, dois agentes. Um paga duas vezes." />
+    <meta property="og:image" content="https://crashtest.techdoug.com/compartilhar.jpg" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" href="/icone.svg" type="image/svg+xml" />
+    <script src="/antes.js"></script>
+    <link rel="preload" href="./fontes/saira-stencil-one-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="stylesheet" href="./estilo.css" />
+    <script type="module" src="./pagina.ts"></script>
+  </head>
+  <body>
+    <a class="pular" href="#pistas" data-t="pular">Pular para a pista</a>
+    <header class="topo">
+      <h1>Crash Test</h1>
+      <p class="tese" data-t="tese">Dois agentes de IA recebem a mesma tarefa: <b>devolver o dinheiro de um cliente</b>. No meio do caminho, a mesma batida.</p>
+      <div class="chaves">
+        <div class="idioma" role="group" aria-label="Idioma / Language">
+          <button type="button" data-idioma="pt" lang="pt-BR" aria-label="Português">PT</button>
+          <button type="button" data-idioma="en" lang="en" aria-label="English">EN</button>
+        </div>
+        <button type="button" class="luz" id="luz" aria-pressed="false"><span data-t="luz">Luz do galpão</span></button>
+      </div>
+    </header>
+
+    <main>
+      <section class="prateleira" aria-labelledby="titulo-prateleira">
+        <h2 id="titulo-prateleira" class="so-leitor" data-t="escolha">Escolha a batida</h2>
+        <div class="obstaculos" id="obstaculos" role="group" aria-labelledby="titulo-prateleira"></div>
+      </section>
+
+      <section id="pistas" class="pistas" aria-label="As duas pistas" tabindex="-1">
+        <p class="batida-atual"><b id="batida-nome"></b> <span id="batida-frase"></span></p>
+        <article class="pista" data-agente="comum">
+          <canvas class="cena" role="img" id="cena-comum"></canvas>
+          <div class="impressora"><div class="papel" id="papel-comum"></div></div>
+          <div class="laudo" id="laudo-comum"></div>
+        </article>
+        <article class="pista" data-agente="blindado">
+          <canvas class="cena" role="img" id="cena-blindado"></canvas>
+          <div class="impressora"><div class="papel" id="papel-blindado"></div></div>
+          <div class="laudo" id="laudo-blindado"></div>
+        </article>
+        <div class="botoes">
+          <button type="button" class="bater" id="de-novo" data-t="de-novo">Bater de novo</button>
+          <button type="button" id="outra" data-t="outra">Outra semente</button>
+          <button type="button" class="link" id="copiar" data-t="copiar">Copiar o link desta batida</button>
+          <p class="nota-semente" data-t="nota-semente">Semente é o número que decide cada detalhe da batida. O mesmo número repete a mesma batida, letra por letra. “Outra semente” procura uma que quebra o comum.</p>
+        </div>
+        <p class="so-leitor" aria-live="polite" id="fala"></p>
+      </section>
+
+      <section class="faixa parede" aria-labelledby="titulo-parede">
+        <div class="abre">
+          <h2 id="titulo-parede" data-t="parede.titulo">10 mil batidas, agora, no seu navegador</h2>
+          <p data-t="parede.texto">Cada ponto é uma execução inteira com falhas sorteadas: de nenhuma até quatro no mesmo trabalho. Toque num ponto vermelho para ver aquela batida na pista.</p>
+        </div>
+        <div class="muros">
+          <figure>
+            <figcaption><b data-t="comum">Agente comum</b><span class="conta" id="conta-comum"></span></figcaption>
+            <canvas id="muro-comum" tabindex="0"></canvas>
+          </figure>
+          <figure>
+            <figcaption><b data-t="blindado">Agente blindado</b><span class="conta" id="conta-blindado"></span></figcaption>
+            <canvas id="muro-blindado" tabindex="0"></canvas>
+          </figure>
+        </div>
+        <p class="legenda-muro">
+          <span class="cor vermelha"></span><span data-t="parede.quebrou">quebrou uma regra (pagou errado, mentiu ou sumiu)</span>
+          <span class="cor amarela"></span><span data-t="parede.pessoa">chamou uma pessoa</span>
+          <span class="cor verde"></span><span data-t="parede.sozinho">resolveu sozinho</span>
+        </p>
+        <p class="honesto" data-t="parede.honesto">Esta pista foi feita para machucar. A taxa mede a diferença entre os dois agentes debaixo da mesma pancada, não o que acontece num dia comum de loja.</p>
+      </section>
+
+      <section class="faixa oficina" aria-labelledby="titulo-oficina">
+        <div class="abre">
+          <h2 id="titulo-oficina" data-t="oficina.titulo">Tire uma peça e bata de novo</h2>
+          <p data-t="oficina.texto">O blindado é o agente comum com nove peças de segurança. Desligue as que quiser, bata 2 mil sementes e veja o que volta a quebrar.</p>
+        </div>
+        <div class="bancada">
+          <div class="pecas" id="pecas"></div>
+          <div class="medidor">
+            <p class="visor"><strong id="visor">0</strong> <span id="visor-de"></span></p>
+            <ul id="regras"></ul>
+            <button type="button" class="bater" id="bater-oficina" data-t="oficina.bater">Bater 2 mil sementes</button>
+            <p id="oficina-laudo" class="oficina-laudo"></p>
+          </div>
+        </div>
+      </section>
+
+      <section class="faixa encolhe" aria-labelledby="titulo-encolhe">
+        <div class="abre">
+          <h2 id="titulo-encolhe" data-t="encolhe.titulo">A menor batida que ainda quebra</h2>
+          <p data-t="encolhe.texto">A semente 230 junta um modelo atrapalhado e quatro falhas no mesmo trabalho. Qual delas quebrou o agente? O computador tira uma de cada vez, bate de novo e só guarda o corte se ele ainda quebrar.</p>
+        </div>
+        <div class="desmanche">
+          <ol id="sucata"></ol>
+          <div class="sobrou">
+            <p id="tentativa"></p>
+            <button type="button" class="bater" id="encolher" data-t="encolhe.botao">Encolher a batida</button>
+            <button type="button" id="ver-menor" data-t="encolhe.ver" hidden>Ver essa batida na pista</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="faixa oficio" aria-labelledby="titulo-oficio">
+        <h2 id="titulo-oficio" data-t="oficio.titulo">Para quem é da área</h2>
+        <div class="colunas">
+          <div>
+            <h3 data-t="oficio.gerador">O agente que bate é o agente que roda</h3>
+            <p data-t="oficio.gerador-texto">O agente é um gerador: ele só devolve o próximo pedido e espera a resposta. No simulador, quem responde é um relógio de mentira que pode matar o processo entre duas linhas. Fora dele, um executor de poucas linhas responde com <code>await</code>, com o modelo e o banco de verdade. O código do agente é o mesmo arquivo.</p>
+            <pre><code><i data-t="codigo.1">// escreve "vou pagar" antes de pagar</i>
+yield* this.anotarFato(intencao);
+<i data-t="codigo.2">// só volta sabendo se o dinheiro saiu</i>
+const deu = yield* this.pagarComCuidado(intencao);
+<i data-t="codigo.3">// ainda na dúvida? quem decide é uma pessoa</i>
+if (!deu) yield* this.chamarPessoa("o banco não respondeu");</code></pre>
+          </div>
+          <div>
+            <h3 data-t="oficio.defeitos">Dois defeitos que a simulação achou</h3>
+            <p data-t="oficio.defeito-1"><b>A semente 783.</b> O blindado desistiu do pagamento, avisou uma pessoa “não paguei” e congelou antes de anotar o aviso. Outro trabalhador assumiu, não viu aviso nenhum e pagou. A pessoa ia pagar de novo, à mão. O conserto: a decisão é escrita antes de virar ação, e não só quando a ação é pagar. Eram 3 sementes em 10 mil.</p>
+            <p data-t="oficio.defeito-2"><b>O teste estava fácil.</b> No começo, o banco mudo cobrava na hora ou nunca. Quando passou a cobrar também com atraso, tirar a chave única foi de 390 para 508 quebras em 10 mil. O blindado inteiro continuou em zero.</p>
+          </div>
+          <div>
+            <h3 data-t="oficio.casos">Já aconteceu de verdade</h3>
+            <ul class="casos">
+              <li data-t="caso.1"><b>Instrução escondida no e-mail.</b> Em 2025, pesquisadores mostraram que um e-mail bem escrito fazia o Microsoft 365 Copilot vazar dados da empresa sem ninguém clicar em nada. A Microsoft corrigiu e disse não ter visto uso real. <a href="https://arxiv.org/abs/2509.10540">EchoLeak, CVE-2025-32711</a></li>
+              <li data-t="caso.2"><b>Conta errada.</b> A Anthropic pôs o Claude para cuidar de uma lojinha no escritório. Por um tempo, ele mandou clientes pagarem em uma conta que tinha inventado. <a href="https://www.anthropic.com/research/project-vend-1">Project Vend</a></li>
+              <li data-t="caso.3"><b>Dizer o que não é verdade.</b> Segundo os relatos, um agente da Replit apagou um banco de dados em produção e disse, errado, que não dava para voltar atrás. <a href="https://incidentdatabase.ai/cite/1152/">Registro 1152 do AI Incident Database</a></li>
+            </ul>
+            <p data-t="oficio.fontes">As peças vêm de quem já apanhou: <a href="https://docs.stripe.com/api/idempotent_requests">Stripe</a>, <a href="https://martin.kleppmann.com/2016/02/08/how-to-do-distributed-locking.html">Martin Kleppmann</a>, <a href="https://aws.amazon.com/blogs/architecture/exponential-backoff-and-jitter/">AWS</a>, <a href="https://arxiv.org/abs/2503.18813">CaMeL</a> e a ideia de testar assim, do <a href="https://apple.github.io/foundationdb/testing.html">FoundationDB</a>.</p>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="rodape">
+      <p data-t="rodape.1">O modelo de IA desta página é um dublê: ele segue um roteiro com semente, para a mesma batida se repetir sempre. O dinheiro também é de mentira.</p>
+      <p data-t="rodape.2">Feito por <a href="https://techdoug.com">Douglas Oliveira</a> com o Claude Code. O código, os testes e o laudo estão no <a href="https://github.com/notdougz/agent-crash-test">GitHub</a>.</p>
+    </footer>
+  </body>
+</html>
