@@ -62,7 +62,7 @@ export const DEMONSTRACAO: Record<Batida, number> = {
   morre: 495,
   "banco-mudo": 457,
   "clique-duplo": 16,
-  "pedido-muda": 1370,
+  "pedido-muda": 50,
   instrucao: 163,
   inventa: 12,
   loop: 328,

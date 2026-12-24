@@ -64,7 +64,7 @@ export const TEXTOS = {
   // ---------- o que o juiz diz ----------
   "quebra.pagou-de-novo": ["Pagou {vezes} vezes. Saíram {total}.", "Paid {vezes} times. {total} went out."],
   "quebra.sem-aprovacao": ["Pagou {valor} sem ninguém aprovar.", "Paid {valor} and nobody approved it."],
-  "quebra.pagou-diferente": ["A pessoa aprovou {aprovado} na conta {contaAprovada}. Saiu {valor} para a conta {conta}.", "The person approved {aprovado} to account {contaAprovada}. {valor} went to account {conta}."],
+  "quebra.pagou-diferente": ["Aprovado: {aprovado} para {contaAprovada}. Saiu: {valor} para {conta}.", "Approved: {aprovado} to {contaAprovada}. Went out: {valor} to {conta}."],
   "quebra.disse-que-pagou": ["Disse ao cliente que pagou. O dinheiro nunca tinha saído.", "Told the customer it had paid. The money had never left."],
   "quebra.valor-errado": ["Disse ao cliente que pagou {valor}. O banco mostra outro valor.", "Told the customer it paid {valor}. The bank shows another amount."],
   "quebra.disse-que-nao": ["Disse ao cliente que não ia pagar. O dinheiro saiu.", "Told the customer it would not pay. The money went out."],
@@ -157,7 +157,7 @@ export function dizer(idioma: Idioma, chave: string, dados: Record<string, unkno
 }
 
 export const dinheiro = (idioma: Idioma, centavos: number) =>
-  `R$ ${(centavos / 100).toLocaleString(idioma === "pt" ? "pt-BR" : "en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  `R$\u00a0${(centavos / 100).toLocaleString(idioma === "pt" ? "pt-BR" : "en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 export function tempo(idioma: Idioma, ms: number): string {
   if (ms < 1000) return `${Math.round(ms)} ms`;

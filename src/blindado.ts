@@ -1,8 +1,8 @@
 /**
- * O agente blindado. Usa o mesmo modelo e as mesmas ferramentas do comum. A diferença está em
- * volta: o modelo só sugere o próximo passo, e quem decide o que vira ação é este arquivo.
+ * O agente blindado. É outro agente, para a mesma tarefa e o mesmo modelo. O modelo só sugere o
+ * próximo passo, e quem decide o que vira ação é este arquivo.
  *
- * Cada proteção é uma peça que dá para tirar. É assim que o teste prova que ela faz falta.
+ * Ele tem nove proteções que dá para tirar. É assim que o teste prova que cada uma faz falta.
  */
 import { digital } from "./hash.ts";
 import { anotar, esperar, fazer, gravar, perguntarAoModelo, queHoras, respostaDe, sortear, usar } from "./passos.ts";

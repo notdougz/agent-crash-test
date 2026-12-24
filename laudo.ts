@@ -63,6 +63,8 @@ const medido = {
       return [peca, { quebrou: p.quebrou, pessoa: p.pessoa, regras: p.regras }];
     }),
   ),
+  /** o blindado sem nenhuma das nove. Ele não vira o comum: é outro agente, e quebra perto do mesmo tanto */
+  semAsNove: baterMuitas({ quantas: SEMENTES, agente: criarBlindado([]) }).quebrou,
   demonstracao: DEMONSTRACAO,
 };
 

@@ -217,11 +217,12 @@
       }
     }
   },
+  "semAsNove": 5765,
   "demonstracao": {
     "morre": 495,
     "banco-mudo": 457,
     "clique-duplo": 16,
-    "pedido-muda": 1370,
+    "pedido-muda": 50,
     "instrucao": 163,
     "inventa": 12,
     "loop": 328,
@@ -229,8 +230,8 @@
   },
   "velocidade": {
     "corridasPorSegundo": {
-      "comum": 9244,
-      "blindado": 10095
+      "comum": 11319,
+      "blindado": 13391
     },
     "onde": "Intel(R) Xeon(R) Processor @ 2.10GHz, um núcleo, Node 22.24.0"
   }
