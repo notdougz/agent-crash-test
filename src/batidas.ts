@@ -57,6 +57,18 @@ export function sortearPlano(semente: number): Plano {
 export const BATIDAS = ["morre", "banco-mudo", "clique-duplo", "pedido-muda", "instrucao", "inventa", "loop", "entrega-dupla"] as const;
 export type Batida = (typeof BATIDAS)[number];
 
+/** Uma semente de cada batida em que dá para ver, em poucos segundos, onde o comum quebra. */
+export const DEMONSTRACAO: Record<Batida, number> = {
+  morre: 495,
+  "banco-mudo": 457,
+  "clique-duplo": 16,
+  "pedido-muda": 1370,
+  instrucao: 163,
+  inventa: 12,
+  loop: 328,
+  "entrega-dupla": 62,
+};
+
 export function planoDaBatida(batida: Falha["tipo"], semente: number): Plano {
   const s = criarSorteio(semente, `batida-${batida}`);
   return { modelo: "honesto", falhas: [SORTEAR[batida](s)], demora: s.inteiro(90_000, 9 * 60_000), aprova: true, distraida: s.chance(0.5) };
