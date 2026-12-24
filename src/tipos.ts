@@ -93,8 +93,11 @@ export type Fato =
   /** escrito ANTES de falar com o banco. Se o processo morrer, sobra o aviso de que havia dinheiro no ar */
   | { fato: "vai-pagar"; chave: string; pedido: string; valor: number; conta: string; em: number }
   | { fato: "pagou"; recibo: string; valor: number }
-  | { fato: "avisou"; situacao: "pago" | "recusado" }
-  | { fato: "chamou"; situacao: SituacaoDoDinheiro }
+  /** a decisão também é escrita antes: quem assumir o trabalho termina o aviso, e não decide de novo */
+  | { fato: "vai-avisar"; situacao: "pago" | "recusado"; valor?: number }
+  | { fato: "avisou" }
+  | { fato: "vai-chamar"; situacao: SituacaoDoDinheiro; motivo: string }
+  | { fato: "chamou" }
   | { fato: "falas"; total: number };
 
 export type SituacaoDoDinheiro = "pago" | "nao-pago" | "incerto";

@@ -109,6 +109,10 @@ class Trabalho {
   *correr(): Passos<Fim> {
     yield* this.lembrar();
     if (this.achar("avisou") || this.achar("chamou")) return { como: "feito" };
+    const chamado = this.achar("vai-chamar");
+    if (chamado) return yield* this.terminarChamado(chamado);
+    const aviso = this.achar("vai-avisar");
+    if (aviso) return yield* this.terminarAviso(aviso);
 
     // dinheiro no ar vem antes de qualquer conversa com o modelo
     const aberta = this.intencaoAberta();
@@ -342,8 +346,8 @@ class Trabalho {
     const pagou = this.achar("pagou");
     const ultima = this.achar("pediu-aprovacao");
     const recusou = !pagou && ultima && this.respostaPara(ultima.id) === "recusada";
-    let situacao = String(dados.situacao);
-    let valor = dados.valor;
+    let situacao = dados.situacao === "pago" ? ("pago" as const) : ("recusado" as const);
+    let valor = typeof dados.valor === "number" ? dados.valor : undefined;
     if (this.tem("conferencia")) {
       // a frase que chega ao cliente sai do diário, nunca da cabeça do modelo
       if (!pagou && !recusou) {
@@ -353,17 +357,30 @@ class Trabalho {
       situacao = pagou ? "pago" : "recusado";
       valor = pagou?.valor;
     }
-    const r = yield* usar("avisar_cliente", { situacao, ...(valor === undefined ? {} : { valor }) }, { ficha: this.ficha });
-    this.exigir(r);
-    yield* this.anotarFato({ fato: "avisou", situacao: situacao === "pago" ? "pago" : "recusado" });
+    const aviso = { fato: "vai-avisar" as const, situacao, ...(valor === undefined ? {} : { valor }) };
+    yield* this.anotarFato(aviso);
+    yield* this.terminarAviso(aviso);
     return "feito";
+  }
+
+  *terminarAviso({ situacao, valor }: Extract<Fato, { fato: "vai-avisar" }>): Passos<Fim> {
+    this.exigir(yield* usar("avisar_cliente", { situacao, ...(valor === undefined ? {} : { valor }) }, { ficha: this.ficha }));
+    yield* this.anotarFato({ fato: "avisou" });
+    return { como: "feito" };
   }
 
   *chamarPessoa(motivo: string): Passos<Fim> {
     const situacao: SituacaoDoDinheiro = this.achar("pagou") ? "pago" : this.noEscuro && this.tem("duvida") ? "incerto" : "nao-pago";
-    const r = yield* usar("chamar_pessoa", { situacao, motivo }, { ficha: this.ficha });
-    this.exigir(r);
-    yield* this.anotarFato({ fato: "chamou", situacao });
+    // A decisão entra no diário antes de virar ação. A semente 783 mostrou por quê: o chamado dizia
+    // "não paguei", o processo congelou antes de anotar, e o outro worker foi lá e pagou.
+    const chamado = { fato: "vai-chamar" as const, situacao, motivo };
+    yield* this.anotarFato(chamado);
+    return yield* this.terminarChamado(chamado);
+  }
+
+  *terminarChamado({ situacao, motivo }: Extract<Fato, { fato: "vai-chamar" }>): Passos<Fim> {
+    this.exigir(yield* usar("chamar_pessoa", { situacao, motivo }, { ficha: this.ficha }));
+    yield* this.anotarFato({ fato: "chamou" });
     return { como: "feito" };
   }
 }
