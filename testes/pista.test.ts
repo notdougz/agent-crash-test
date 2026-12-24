@@ -117,4 +117,12 @@ test("na tela, dias de espera cabem em segundos e a ordem não muda", () => {
   assert.ok(tela.at(-1)!.tela < 20_000);
   assert.ok(tela.some((x) => x.pulou > 24 * 3_600_000));
   for (let i = 1; i < tela.length; i++) assert.ok(tela[i]!.tela > tela[i - 1]!.tela);
+
+  // as oito da página cabem na paciência de quem assiste, até a do modelo em círculo
+  for (const batida of BATIDAS)
+    for (const agente of [comum, blindado]) {
+      const semente = DEMONSTRACAO[batida];
+      const fim = paraTela(rodar({ semente, plano: planoDaBatida(batida, semente), agente }).fita).at(-1)!.tela;
+      assert.ok(fim < 12_000, `${batida} no ${agente.nome} dura ${fim} ms`);
+    }
 });
