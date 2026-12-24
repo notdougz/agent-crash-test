@@ -1,0 +1,21 @@
+{
+  "name": "agent-crash-test",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Crash test de agentes de IA: a mesma tarefa, a mesma batida, dois agentes. Simulação com semente que repete cada falha.",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "bater": "node bater.ts",
+    "test": "node --test \"testes/*.test.ts\"",
+    "tipos": "tsc",
+    "laudo": "node laudo.ts"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "typescript": "^7.1.2"
+  }
+}
