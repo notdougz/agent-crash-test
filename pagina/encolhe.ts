@@ -35,6 +35,8 @@ export class Encolhe {
     this.#botao.addEventListener("click", () => this.#comecar());
     this.#ver.addEventListener("click", abrir);
     this.falar(idioma);
+    // sem movimento, a conta já aparece feita
+    if (quieto()) this.#comecar();
   }
 
   falar(idioma: Idioma): void {

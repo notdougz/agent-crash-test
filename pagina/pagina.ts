@@ -270,6 +270,10 @@ function bater(): void {
   anunciado = false;
   e("fala").textContent = "";
   intitular();
+  largar();
+}
+/** Com movimento reduzido não há filme: a batida já aparece terminada. */
+function largar(): void {
   if (parado()) for (const l of lados) l.pista.avancar(l.roteiro.duracao + SOBRA);
   passo(0);
 }
@@ -389,6 +393,7 @@ lerEndereco();
 iluminar(raiz.dataset.luz === "apagada" ? "apagada" : "acesa");
 falar(idioma);
 medir();
+largar();
 
 e("de-novo").addEventListener("click", aoVivo(bater));
 e("outra").addEventListener("click", aoVivo(() => abrir(qual === "menor" ? "sorteada" : qual, outraSemente(), fora)));

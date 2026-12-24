@@ -147,7 +147,7 @@ button:disabled { opacity: 0.55; cursor: default; }
 .honesto { margin-top: 14px; max-width: 44em; border-left: 9px solid var(--amarelo); padding-left: 14px; }
 
 .bancada { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: 34px; }
-.pecas { display: grid; grid-template-columns: repeat(3, 1fr); border-top: 2px solid var(--tinta); }
+.pecas { display: grid; align-self: start; grid-template-columns: repeat(3, 1fr); border-top: 2px solid var(--tinta); }
 .pecas button { display: grid; grid-template-columns: 58px 1fr; gap: 2px 11px; align-content: start; text-align: left; border: 0; border-bottom: 1px solid var(--fio); background: none; padding: 11px 8px 12px 0; min-height: 92px; }
 .pecas svg { width: 58px; height: 58px; grid-row: span 2; fill: var(--parede); stroke: var(--tinta); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; transition: transform 0.3s; overflow: visible; }
 .pecas svg .a { fill: var(--amarelo); stroke: #17171b; }
@@ -166,6 +166,7 @@ button:disabled { opacity: 0.55; cursor: default; }
 #regras li b { font-family: var(--fita); }
 #regras li i { grid-column: 1 / -1; height: 6px; background: var(--vermelho); display: block; min-width: 2px; }
 .oficina-laudo { margin-top: 12px; font-size: 16px; min-height: 48px; }
+.oficina-laudo .link { display: block; padding: 0 !important; }
 
 /* as cinco coisas da semente 230 ficam de pé no chão. O que sai tomba, o que fica ganha o fio vermelho */
 #sucata { list-style: none; display: grid; grid-template-columns: repeat(5, 1fr); border-bottom: 7px solid var(--tinta); }
@@ -277,8 +278,9 @@ pre i { font-style: normal; color: #ffd84a; }
 .filme .cena { height: 178px; }
 .filme .impressora, .filme .laudo { height: 129px; min-height: 0; overflow: hidden; }
 .filme .laudo .agora { font-size: 27px; }
-.filme .laudo .selo { font-size: 27px; }
-.filme .laudo p { font-size: 18px; }
+.filme .laudo .selo { font-size: 23px; margin-bottom: 5px; }
+.filme .laudo p { font-size: 17.5px; line-height: 1.2; margin: 0 0 4px; }
+.filme .laudo .salvou { font-size: 15.5px; }
 .filme .papel { font-size: 12px; padding-top: 6px; }
 .filme .papel h3 { font-size: 11px; margin-bottom: 2px; padding-bottom: 2px; }
 .filme .papel li { padding-top: 1px; }

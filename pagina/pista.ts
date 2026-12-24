@@ -658,7 +658,8 @@ export class Pista {
 
 /** O mesmo desenho da pista, parado, para a prateleira. */
 export function desenharNaPrateleira(tela: HTMLCanvasElement, tipo: Choque["obstaculo"] | "modelo", t: number, bateu = 0): void {
-  const { width: l, height: a } = tela.getBoundingClientRect();
+  // o tamanho sem o giro do CSS: a peça tombada continua do mesmo tamanho
+  const { clientWidth: l, clientHeight: a } = tela;
   const dpr = Math.min(2, devicePixelRatio || 1);
   if (tela.width !== Math.round(l * dpr)) {
     tela.width = Math.round(l * dpr);
