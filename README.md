@@ -1,6 +1,16 @@
-# Crash test de agentes de IA
+# Crash Test
+
+**Montadora bate o carro antes de vender. Aqui a IA bate antes de mexer com dinheiro.**
+
+[<img src="dados/historia.webp" width="432" alt="Um carro escrito IA vai devolver R$ 546,50 a uma cliente. O banco paga, a internet cai, o carro bate e paga três vezes. O carro com proteção pergunta ao banco antes e paga uma. Em 10 mil testes, deu errado em 6.122 sem proteção e em 0 com proteção.">](https://crashtest.techdoug.com)
 
 **Veja batendo: [crashtest.techdoug.com](https://crashtest.techdoug.com)** · *[In English](#in-english)*
+
+O carro é um agente de IA que devolve dinheiro a clientes, em uma simulação. O dinheiro é de mentira, mas os pagamentos, os valores e a hora de cada batida saem do mesmo código que roda nos testes.
+
+Na página ele aparece como "sem proteção" e "com proteção". No código e daqui para baixo, os dois se chamam `comum` e `blindado`.
+
+## Os dois agentes
 
 Dois agentes fazem a mesma tarefa: ler o e-mail do cliente, achar o pedido, pedir aprovação a uma pessoa, pagar o reembolso e avisar o cliente. No caminho, tudo dá errado de propósito. O servidor cai, o banco paga e não responde, a pessoa clica duas vezes, o e-mail tenta dar ordem.
 
@@ -150,14 +160,18 @@ Nenhuma proteção é invenção daqui. Quem cuida de dinheiro e de banco de dad
 npm install
 npm test                    # testes
 npm run tipos               # confere os tipos
-npm run pagina              # a página das duas pistas, em http://localhost:4100
+npm run pagina              # a página, em http://localhost:4100
 npm run build               # gera a página pronta em dist/
 npm run laudo               # mede tudo de novo e escreve dados/laudo.json, de onde saem os números daqui
 ```
 
 ## In English
 
-**Watch it crash: [crashtest.techdoug.com](https://crashtest.techdoug.com)**
+**Carmakers crash the car before they sell it. Here, AI crashes before it touches money.**
+
+**Watch it crash: [crashtest.techdoug.com](https://crashtest.techdoug.com)** (the EN button is in the corner)
+
+The car is an AI agent that refunds customers, inside a simulation. In the opening story the bank pays, the internet drops, and the agent pays R$ 546.50 three times. The one with protection asks the bank first and pays once. The page says "no protection" and "with protection". In the code and below, they are the ordinary and the armored agent.
 
 Two AI agents do the same job: read the customer's email, find the order, ask a person for approval, pay the refund and tell the customer. On the way, everything goes wrong on purpose: the server dies, the bank pays and goes silent, the approver double-clicks, the email tries to give orders.
 
