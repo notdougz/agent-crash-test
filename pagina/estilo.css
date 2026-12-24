@@ -191,7 +191,8 @@ button:disabled { opacity: 0.55; cursor: default; }
 .colunas h3 { font: 700 25px/1.1 var(--placa); margin-bottom: 8px; }
 .colunas p + p { margin-top: 12px; }
 .colunas b { font-weight: 600; }
-code { font: 400 0.88em var(--fita); }
+/* na B612 o parêntese parece colchete, e código não pode deixar essa dúvida */
+code { font: 400 0.9em ui-monospace, "Cascadia Mono", Menlo, Consolas, "DejaVu Sans Mono", monospace; }
 pre { margin-top: 16px; padding: 16px 18px; background: #202125; color: #f4f2ea; overflow-x: auto; font-size: 15px; line-height: 1.65; border-left: 9px solid var(--amarelo); }
 pre i { font-style: normal; color: #ffd84a; }
 .casos { list-style: none; display: grid; grid-template-columns: repeat(3, 1fr); gap: 26px; font-size: 16px; line-height: 1.42; margin-bottom: 18px; }

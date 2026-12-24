@@ -11,14 +11,14 @@ export const LEVA = 2000;
 
 /** Cada peça é um desenho de oficina, e a parte amarela é a que trabalha. */
 const DESENHOS: Record<Peca, string> = {
-  diario: '<path d="M6 20h46v28H6z" style="fill:#f07a1c;stroke:#17171b"/><path d="M12 20v-6h34v6M12 29h22M12 36h15" style="stroke:#17171b"/><circle class="a" cx="43" cy="37" r="5"/>',
+  diario: '<path d="M6 20h46v28H6z" fill="#f07a1c" stroke="#17171b"/><path d="M12 20v-6h34v6M12 29h22M12 36h15" stroke="#17171b"/><circle class="a" cx="43" cy="37" r="5"/>',
   chave: '<circle class="a" cx="17" cy="21" r="12"/><circle cx="17" cy="21" r="4.5"/><path d="M25.500 29.500 49 53l4-4-5-5 4-4-6-6-4 4-8-8"/>',
-  duvida: '<path d="M10 6h31v46l-5-4-5 4-5-4-5 4-5-4-6 4z"/><path class="a" d="M17 19a8.500 8.500 0 1 1 12 7.700c-2.600 1.200-3.500 2.700-3.500 5.300" style="fill:none;stroke:var(--tinta);stroke-width:5"/><circle cx="25.500" cy="39.500" r="1.800" style="fill:var(--tinta)"/>',
+  duvida: '<path d="M10 6h31v46l-5-4-5 4-5-4-5 4-5-4-6 4z"/><path d="M17 19a8.500 8.500 0 1 1 12 7.700c-2.600 1.200-3.500 2.700-3.500 5.300" fill="none" stroke-width="5"/><circle cx="25.500" cy="39.500" r="1.800" fill="currentColor"/>',
   lease: '<circle cx="29" cy="29" r="23"/><circle cx="29" cy="29" r="16.500"/><path d="M13 26h32M29 34v11M25 34l-10 3M33 34l10 3"/><circle class="a" cx="29" cy="29" r="7"/>',
-  aprovacao: '<path d="M8 42h42v10H8z"/><path class="a" d="M23 42c2-9-6-13-6-22a12 12 0 0 1 24 0c0 9-8 13-6 22z"/><path d="M23.500 22a5.500 5.500 0 0 1 11 0M29 22v8M20.500 19a8.500 8.500 0 0 1 17 0" style="stroke:#17171b;fill:none;stroke-width:2"/>',
-  isolamento: '<path d="M5 50h48"/><path class="a" d="M13 50V32h9v18M36 50V32h9v18" style="fill:none;stroke:var(--tinta)"/><circle cx="17.500" cy="25" r="5.500"/><circle class="a" cx="40.500" cy="25" r="5.500"/><path d="M26 6h6v44h-6z" style="fill:#a9cbd8;stroke:#17171b"/>',
+  aprovacao: '<path d="M8 42h42v10H8z"/><path class="a" d="M23 42c2-9-6-13-6-22a12 12 0 0 1 24 0c0 9-8 13-6 22z"/><path d="M23.500 22a5.500 5.500 0 0 1 11 0M29 22v8M20.500 19a8.500 8.500 0 0 1 17 0" stroke="#17171b" fill="none" stroke-width="2"/>',
+  isolamento: '<path d="M5 50h48"/><path d="M13 50V32h9v18M36 50V32h9v18" fill="none"/><circle cx="17.500" cy="25" r="5.500"/><circle class="a" cx="40.500" cy="25" r="5.500"/><path d="M26 6h6v44h-6z" fill="#a9cbd8" stroke="#17171b"/>',
   conferencia: '<path d="M11 10h36v43H11z"/><path class="a" d="M21 5h16v10H21z"/><path d="m17 25 3.500 3.500 6-6.500M17 38l3.500 3.500 6-6.500M32 26h9M32 39h9"/>',
-  limite: '<path d="M5 44a24 24 0 1 1 48 0z"/><path class="a" d="M29 44 45.500 27A24 24 0 0 1 53 44z"/><path d="M29 44 20 26M10 34l4 2M18 24l2.500 3.500M29 20v4"/><circle cx="29" cy="44" r="3.500" style="fill:var(--tinta)"/>',
+  limite: '<path d="M5 44a24 24 0 1 1 48 0z"/><path class="a" d="M29 44 45.500 27A24 24 0 0 1 53 44z"/><path d="M29 44 20 26M10 34l4 2M18 24l2.500 3.500M29 20v4"/><circle cx="29" cy="44" r="3.500" fill="currentColor"/>',
   espera: '<path d="M12 6h34M12 52h34M16 6c0 13 11 15 11 23S16 39 16 52M42 6c0 13-11 15-11 23s11 10 11 23"/><path class="a" d="M20 49c2-6 6-8 9-11 3 3 7 5 9 11zM22 17h14c-2 4-5 6-7 9-2-3-5-5-7-9z"/>',
 };
 

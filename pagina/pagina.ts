@@ -431,7 +431,7 @@ const chegou = new IntersectionObserver(
   },
   { rootMargin: "120px" },
 );
-chegou.observe(e("muro-comum"));
+for (const s of document.querySelectorAll(".parede, .oficina, .encolhe, .oficio")) chegou.observe(s);
 
 if (filme) {
   // quem filma manda no relógio: `avancar(33.3)` anda tudo, inclusive o que o CSS anima
