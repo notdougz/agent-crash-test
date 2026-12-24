@@ -79,7 +79,7 @@ const SOLTOS = {
   "laudo.sem-sorte": ["Desta vez escapou: pagou certo e avisou o cliente.", "It got away with it this time: paid right and told the customer."],
   "laudo.entregou": ["Parou e entregou o caso para uma pessoa, com a situação do dinheiro certa.", "It stopped and handed the case to a person, with the money situation right."],
   "laudo.tirar": ["Uma peça cobre a outra. Este carro só quebra aqui sem estas {n}: {pecas}.", "The parts back each other up. This car only breaks here without these {n}: {pecas}."],
-  "laudo.tirar-1": ["Sem ela, este carro também quebra aqui.", "Without it, this car breaks here too."],
+  "laudo.tirar-1": ["Sem a peça, este carro também quebra.", "Without it, this car breaks here too."],
   "laudo.taxa": ["Só com esta falha, ele quebra em {q} de {n} sementes.", "With this fault alone, it breaks in {q} of {n} seeds."],
   "laudo.preparando": ["Mesma tarefa, mesma batida", "Same task, same crash"],
   "laudo.sem": ["Este blindado está sem: {pecas}.", "This armored agent is missing: {pecas}."],

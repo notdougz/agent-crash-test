@@ -556,12 +556,15 @@ export class Pista {
 
   #desenharVoltas(c: CanvasRenderingContext2D, x: number): void {
     const rolo = this.#roteiro!.rolo!;
-    voltaRedonda(c, x, -91, 19, this.#t < rolo.ate ? this.#t / (rolo.solta ? 900 : 420) : 0.2);
-    c.font = "700 23px 'Barlow Condensed'";
+    // em tela baixa o contador encolhe para não sair pelo teto
+    const baixa = this.#alto / this.#base() < 145;
+    const y = baixa ? -81 : -91;
+    voltaRedonda(c, x, y, baixa ? 15 : 19, this.#t < rolo.ate ? this.#t / (rolo.solta ? 900 : 420) : 0.2);
+    c.font = `700 ${baixa ? 18 : 23}px 'Barlow Condensed'`;
     c.textAlign = "center";
     c.textBaseline = "middle";
     c.fillStyle = this.textos.escuro ? "#fff" : "#17171b";
-    c.fillText(String(this.#voltas), x, -90);
+    c.fillText(String(this.#voltas), x, y + 1);
   }
 
   #desenharGuincho(c: CanvasRenderingContext2D, corpo: Corpo, alto: number): void {
